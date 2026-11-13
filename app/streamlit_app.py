@@ -23,6 +23,7 @@ from app.components.tab_about import render_about_tab
 from app.components.tab_insights import render_insights_tab
 from app.components.tab_progression import render_progression_tab
 from app.components.tab_screening import render_screening_tab
+from app.components.tab_signal_view import render_signal_view_tab
 from src.utils.config import load_config
 
 # Page configuration
@@ -99,9 +100,10 @@ def main():
         st.caption("• Subject-grouped cross-validation (zero subject leakage)\n• No hardcoded credentials\n• Not a certified medical device")
 
     # 3. Main Multi-Tab Interface
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "🎙️ Voice Screening",
         "📈 Progression Explorer",
+        "🔬 Signal View",
         "📊 Model Insights",
         "ℹ️ About & Limitations"
     ])
@@ -119,9 +121,12 @@ def main():
             st.error("Progression model artifact missing. Please run `python scripts/train_progression.py`.")
 
     with tab3:
-        render_insights_tab(metrics_data, figures_dir)
+        render_signal_view_tab()
 
     with tab4:
+        render_insights_tab(metrics_data, figures_dir)
+
+    with tab5:
         render_about_tab(metrics_data)
 
 

@@ -20,6 +20,13 @@ FEATURE_NAMES = [
     "MDVP:APQ", "Shimmer:DDA", "NHR", "HNR"
 ]
 
+EXTENDED_FEATURE_NAMES = (
+    FEATURE_NAMES
+    + ["CPPS"]
+    + [f"MFCC_{i}" for i in range(1, 14)]
+    + [f"Delta_MFCC_{i}" for i in range(1, 14)]
+)
+
 
 def extract_parselmouth_features(
     audio_input: Union[str, Path, parselmouth.Sound],
@@ -151,3 +158,115 @@ def extract_parselmouth_features(
     }
 
     return features, readable
+
+
+def extract_extended_audio_features(
+    audio_input: Union[str, Path, parselmouth.Sound],
+    trim_start_sec: float = 0.2,
+    trim_end_sec: float = 0.2,
+    target_intensity_db: float = 70.0,
+    pitch_floor: float = 75.0,
+    pitch_ceiling: float = 500.0,
+    min_duration_sec: float = 0.8,
+) -> Tuple[np.ndarray, Dict[str, str]]:
+    """Extract extended 43 acoustic vocal features (16 MDVP + CPPS + 13 MFCCs + 13 Delta MFCCs).
+
+    Parameters
+    ----------
+    audio_input : Union[str, Path, parselmouth.Sound]
+        Audio file path or existing parselmouth.Sound instance.
+    trim_start_sec : float, default=0.2
+        Seconds to trim from onset.
+    trim_end_sec : float, default=0.2
+        Seconds to trim from offset.
+    target_intensity_db : float, default=70.0
+        Intensity normalization target in dB SPL.
+    pitch_floor : float, default=75.0
+        Minimum pitch search boundary in Hz.
+    pitch_ceiling : float, default=500.0
+        Maximum pitch search boundary in Hz.
+    min_duration_sec : float, default=0.8
+        Minimum required audio duration.
+
+    Returns
+    -------
+    Tuple[np.ndarray, Dict[str, str]]
+        - 43-element numpy array:
+            [0:16]  16 MDVP features
+            [16]    CPPS (Cepstral Peak Prominence Smoothed)
+            [17:30] 13 MFCCs (mean across frames)
+            [30:43] 13 Delta MFCCs (mean frame-to-frame difference)
+        - Human-readable summary dictionary.
+    """
+    # 1. Base 16 MDVP features
+    base_features, readable = extract_parselmouth_features(
+        audio_input=audio_input,
+        trim_start_sec=trim_start_sec,
+        trim_end_sec=trim_end_sec,
+        target_intensity_db=target_intensity_db,
+        pitch_floor=pitch_floor,
+        pitch_ceiling=pitch_ceiling,
+        min_duration_sec=min_duration_sec,
+    )
+
+    # 2. Get trimmed sound for cepstral / spectral analysis
+    if isinstance(audio_input, parselmouth.Sound):
+        sound = audio_input
+    else:
+        sound = parselmouth.Sound(str(audio_input))
+
+    total_duration = sound.get_total_duration()
+    start_time = max(0.0, trim_start_sec)
+    end_time = max(start_time + 0.1, total_duration - trim_end_sec)
+    sound_trimmed = sound.extract_part(from_time=start_time, to_time=end_time, preserve_times=True)
+
+    # 3. CPPS (Cepstral Peak Prominence Smoothed) via Praat PowerCepstrogram
+    try:
+        pc = parselmouth.praat.call(sound_trimmed, "To PowerCepstrogram", 60.0, 0.002, 5000.0, 50.0)
+        cpps = float(
+            parselmouth.praat.call(
+                pc,
+                "Get CPPS",
+                False,
+                0.01,
+                0.001,
+                60.0,
+                330.0,
+                0.05,
+                "Parabolic",
+                0.001,
+                0.05,
+                "Straight",
+                "Robust",
+            )
+        )
+    except Exception as exc:
+        logger.warning(f"CPPS calculation fallback: {exc}")
+        cpps = 0.0
+
+    # 4. 13 MFCCs and 13 Delta MFCCs via Praat MFCC
+    try:
+        mfcc_obj = parselmouth.praat.call(sound_trimmed, "To MFCC", 13, 0.025, 0.010, 100.0, 100.0, 0.0)
+        matrix_obj = parselmouth.praat.call(mfcc_obj, "To Matrix")
+        mfcc_arr = matrix_obj.as_array()  # Shape: (13, n_frames)
+        mfcc_means = np.mean(mfcc_arr, axis=1)
+        if mfcc_arr.shape[1] > 1:
+            delta_mfccs = np.mean(np.diff(mfcc_arr, axis=1), axis=1)
+        else:
+            delta_mfccs = np.zeros(13, dtype=np.float64)
+    except Exception as exc:
+        logger.warning(f"MFCC calculation fallback: {exc}")
+        mfcc_means = np.zeros(13, dtype=np.float64)
+        delta_mfccs = np.zeros(13, dtype=np.float64)
+
+    extended_features = np.concatenate([
+        base_features,
+        np.array([cpps], dtype=np.float64),
+        mfcc_means,
+        delta_mfccs,
+    ])
+
+    readable["Cepstral Peak Prominence (CPPS)"] = f"{cpps:.2f} dB"
+    readable["MFCC_1 (Energy/Low-band)"] = f"{mfcc_means[0]:.2f}"
+
+    return extended_features, readable

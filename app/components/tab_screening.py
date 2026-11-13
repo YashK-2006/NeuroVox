@@ -7,6 +7,7 @@ import shap
 import streamlit as st
 
 from src.features.audio import FEATURE_NAMES, extract_parselmouth_features
+from src.features.quality import check_audio_quality, QualityStatus
 
 
 def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Path):
@@ -55,6 +56,40 @@ def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Pat
                 tmp_path = Path(tmp.name)
 
             try:
+                # Pre-inference acoustic quality screening
+                quality = check_audio_quality(tmp_path)
+                st.markdown("---")
+                st.markdown("#### Audio Quality Validation Report")
+
+                q_c1, q_c2, q_c3, q_c4 = st.columns(4)
+                with q_c1:
+                    if quality.status == QualityStatus.PASS:
+                        st.success(f"Status: **{quality.status.value}**")
+                    elif quality.status == QualityStatus.WARN:
+                        st.warning(f"Status: **{quality.status.value}**")
+                    else:
+                        st.error(f"Status: **{quality.status.value}**")
+                with q_c2:
+                    st.metric("Estimated SNR", f"{quality.estimated_snr_db:.1f} dB")
+                with q_c3:
+                    st.metric("Voiced Fraction", f"{quality.voiced_fraction*100:.1f}%")
+                with q_c4:
+                    st.metric("Duration", f"{quality.duration_sec:.2f} s")
+
+                if quality.warnings:
+                    for w in quality.warnings:
+                        st.warning(f"⚠️ {w}")
+
+                if quality.status == QualityStatus.REJECT:
+                    for r in quality.rejection_reasons:
+                        st.error(f"❌ {r}")
+                    st.error(
+                        "🛑 **Prediction Aborted:** The audio recording failed pre-inference quality checks. "
+                        "The model will never silently predict on corrupted, unvoiced, clipped, or noisy audio. "
+                        "Please re-record a sustained 'aaah' for 3–5 seconds in a quiet room."
+                    )
+                    return
+
                 with st.spinner("Extracting Praat acoustic biomarkers and running calibrated screening pipeline..."):
                     features, readable = extract_parselmouth_features(tmp_path)
                     probs = screening_model.predict_proba([features])[0]
