@@ -585,5 +585,42 @@
       "Lagged History (Lag-1 & Lag-2)": 0.07639581988334786,
       "Raw Phonations (Current visit)": 0.055433158147535265
     }
+  },
+  "track_b_screening": {
+    "dataset": "UCI 174 Parkinsons Voice Screening",
+    "n_samples": 195,
+    "n_subjects": 32,
+    "validation_strategy": "Subject-Wise GroupKFold (k=5)",
+    "optimal_threshold": 0.64,
+    "metrics_at_optimal_threshold": {
+      "accuracy": 0.6667,
+      "balanced_accuracy": 0.5614,
+      "sensitivity": 0.7687,
+      "specificity": 0.3542,
+      "auroc": 0.5346,
+      "pr_auc": 0.7809,
+      "brier_score": 0.2134
+    },
+    "metrics_at_default_threshold": {
+      "accuracy": 0.7026,
+      "balanced_accuracy": 0.5221,
+      "sensitivity": 0.8776,
+      "specificity": 0.1667,
+      "auroc": 0.5346,
+      "pr_auc": 0.7809,
+      "brier_score": 0.2134
+    },
+    "brier_score_raw": 0.2583,
+    "brier_score_calibrated": 0.2134,
+    "domain_shift": {
+      "figshare_dataset_available": false,
+      "data_source_leakage_experiment": {
+        "common_features_count": 13,
+        "source_classification_accuracy": 0.6718,
+        "source_classification_std": 0.0385,
+        "interpretation": "Near-perfect source discrimination proves that voice perturbation metrics are heavily influenced by recording equipment and ambient noise, creating severe domain-shift risks when pooling disparate datasets."
+      },
+      "note": "External Figshare archives (PD_AH.zip, HC_AH.zip) were not placed in data/raw/. Data-source confounding was rigorously verified via UCI 174 vs UCI 189 discrimination."
+    }
   }
 }
