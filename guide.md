@@ -1,7 +1,7 @@
 # NeuroVox: End-to-End User & Developer Guide
 
 **Project Title:** Time-Aware Explainable Machine Learning for Predicting Motor Symptom Progression in Early Parkinson's Disease Using Voice Biomarkers  
-**Repository Version:** v2.1.0  
+**Repository Version:** v2.2.0  
 **Authors:** NeuroVox Biomedical AI Research Initiative  
 **License:** MIT License  
 
@@ -28,6 +28,16 @@
    - [6.6 The Subject-Leakage Reality in Acoustic Screening (Track B)](#66-the-subject-leakage-reality-in-acoustic-screening-track-b)
    - [6.7 Hardware & Acoustic Domain Confounding](#67-hardware--acoustic-domain-confounding)
    - [6.8 Explainability & SHAP Cross-Fold Stability](#68-explainability--shap-cross-fold-stability)
+   - [6.9 Signal View, Glottal Pulses, and Pre-Inference Audio Quality Audit](#69-signal-view-glottal-pulses-and-pre-inference-audio-quality-audit)
+   - [6.10 Extended Spectral Features (CPPS & MFCCs) vs. Base MDVP](#610-extended-spectral-features-cpps--mfccs-vs-base-mdvp)
+   - [6.11 Microphone Distortion & Robustness Simulation](#611-microphone-distortion--robustness-simulation)
+   - [6.12 Cross-Dataset Transfer & Quantile Harmonisation (UCI vs Figshare)](#612-cross-dataset-transfer--quantile-harmonisation-uci-vs-figshare)
+   - [6.13 Subgroup Analysis: Sex & Age Stratification](#613-subgroup-analysis-sex--age-stratification)
+   - [6.14 Longitudinal Surveillance: CUSUM Changepoints & Distribution Drift](#614-longitudinal-surveillance-cusum-changepoints--distribution-drift)
+   - [6.15 Jackknife+ Cross-Conformal vs. Split-Conformal Prediction Intervals](#615-jackknife-cross-conformal-vs-split-conformal-prediction-intervals)
+   - [6.16 Multi-Horizon Prognostic Sensitivity Analysis ($H=7$ to $56$ days)](#616-multi-horizon-prognostic-sensitivity-analysis-h7-to-56-days)
+   - [6.17 Edge ONNX Runtime Benchmarking & Raspberry Pi Deployment](#617-edge-onnx-runtime-benchmarking--raspberry-pi-deployment)
+   - [6.18 Production Engineering: Docker, GitHub Actions, and Audit Run Log](#618-production-engineering-docker-github-actions-and-audit-run-log)
 7. [Repository File Map & Key Artifacts](#7-repository-file-map--key-artifacts)
 8. [Troubleshooting & Frequently Asked Questions](#8-troubleshooting--frequently-asked-questions)
 
@@ -373,6 +383,149 @@ Feature importance was quantified using Tree SHAP on the LightGBM model across a
 
 ---
 
+### 6.9 Signal View, Glottal Pulses, and Pre-Inference Audio Quality Audit
+
+The **Signal View** tab (`src/features/signal_view.py`) inspects the raw acoustic phonation at cycle-by-cycle resolution:
+- **Glottal Pulse Epochs ($t_k$):** Extracted using Praat's periodic cross-correlation algorithm (`To PointProcess (periodic, cc)`).
+- **Cycle-by-Cycle Dynamics:** Plots period track ($T_k = t_k - t_{k-1}$) and peak amplitude track ($A_k = \max |s(t)|$) across every glottal closure instant.
+- **Single Source of Truth:** Glottal pulse metrics in the Signal View interface link directly to canonical Praat MDVP perturbation routines in `src/features/audio.py`.
+- **Automated Quality Gatekeeper (`src/features/quality.py`):** Before running classification or progression models, recordings undergo strict validation:
+  - **Sampling Rate:** Warns if $< 22.05\text{ kHz}$; rejects if $< 16\text{ kHz}$.
+  - **Acoustic SNR:** Measures harmonicity via Praat HNR; rejects if $< 12\text{ dB}$, warns if $< 18\text{ dB}$.
+  - **Digital Clipping:** Rejects if $> 0.5\%$ of audio frames saturate dynamic range.
+  - **Voiced Fraction:** Rejects if $< 60\%$ of phonation duration is voiced.
+  - **Strict Rejection Policy:** The system **never silently predicts** on a rejected recording.
+
+---
+
+### 6.10 Extended Spectral Biomarkers (CPPS & MFCCs) vs. Base MDVP
+
+To determine whether adding modern cepstral and spectral representations improves screening discrimination beyond traditional MDVP features, we evaluated the Track B audio extractor under Subject-Wise CV:
+
+| Feature Representation | Feature Count | AUROC | PR-AUC | Balanced Accuracy | Sensitivity | Specificity | Brier Score |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Base MDVP Features** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
+| **Extended Cepstral + MFCCs** | 43 (16 MDVP + CPPS + 26 MFCCs) | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
+| **Delta Improvement** | +27 Features | **+0.0160** | -0.0009 | **+1.72%** | **+1.36%** | **+2.08%** | **-0.0044** |
+
+*Takeaway:* Adding Cepstral Peak Prominence Smoothed (CPPS) and 13 MFCCs (+ deltas) provides a modest +0.016 AUROC and +1.72% balanced accuracy improvement, but does not overcome the fundamental between-subject baseline variability in cross-sectional screening.
+
+---
+
+### 6.11 Microphone Distortion & Robustness Simulation
+
+To evaluate model stability under realistic consumer recording hardware variations, we simulated systematic distortions on held-out recordings (`src/features/robustness.py`):
+
+| Distortion Condition | Signal Modification | Model Prediction (PD Prob) | Shift ($\Delta$) | Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| **Clean Baseline** | Original phonation | 0.4462 | 0.0000 | Negative (Healthy) |
+| **Gain (+6 dB)** | Amplitude scaled $\times 2.0$ | 0.4462 | 0.0000 | **Invariant** (70 dB SPL Normalization) |
+| **Gain (-6 dB)** | Amplitude scaled $\times 0.5$ | 0.4462 | 0.0000 | **Invariant** (70 dB SPL Normalization) |
+| **Bandlimiting (300–3400 Hz)**| Telephone frequency band | 0.4462 | 0.0000 | Invariant |
+| **Resampling (16 kHz / 8 kHz)**| Downsampled from 44.1 kHz | 0.4462 | 0.0000 | Invariant |
+| **Mild Noise (20 dB SNR)**| Additive white noise | 0.3771 | -0.0691 | Negative (Healthy) |
+| **High Noise (12 dB SNR)**| Additive white noise | **0.8442** | **+0.3979** | **False-Positive Flip** |
+
+*Key Robustness Insight:* While intensity normalization renders the pipeline completely immune to linear gain differences, **ambient background noise at 12 dB SNR severely inflates jitter and shimmer**, creating an artifactual PD probability surge (+0.398) that flips healthy controls to false-positive PD. Automated SNR filtering in `src/features/quality.py` is essential to prevent this failure mode.
+
+---
+
+### 6.12 Cross-Dataset Transfer & Quantile Harmonisation (UCI vs Figshare)
+
+To test external generalization across independent clinical recording environments:
+- We evaluated zero-shot transfer between sound-booth recordings (UCI 174, $N=32$) and telehealth smartphone recordings (Figshare, $N=81$).
+- **Raw Transfer Failure:**
+  - UCI $\to$ Figshare: AUROC = **0.4878** (Balanced Accuracy = 44.94%)
+  - Figshare $\to$ UCI: AUROC = **0.4048** (Balanced Accuracy = 45.37%)
+  - Unharmonized cross-dataset transfer performs **worse than random chance**, indicating that models learn recording-site artifacts rather than pathology.
+- **Data-Source Confounder Discrimination:**
+  - An unharmonized random forest discriminates UCI booth audio from Figshare mobile audio with **94.47% accuracy**.
+- **Quantile Harmonisation Mitigates Confounding:**
+  - Applying non-linear quantile alignment to match feature percentiles drops source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), demonstrating effective removal of recording hardware bias.
+
+---
+
+### 6.13 Subgroup Analysis: Sex & Age Stratification
+
+To evaluate demographic equity and bias in motor UPDRS progression prediction, we disaggregated errors across sex and age bands on Track A:
+
+| Subgroup Stratum | Number of Subjects ($N$) | Number of Records ($n$) | MAE (Mean ± SD) | Weighted MAE | RMSE Mean |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Male (0)** | 28 | 4,008 | $7.017 \pm 3.484$ | $7.095$ | $7.441$ |
+| **Female (1)** | 14 | 1,867 | $7.490 \pm 4.389$ | $7.589$ | $8.062$ |
+| **Age < 60** | 14 | 1,877 | $7.399 \pm 3.602$ | $7.357$ | $7.917$ |
+| **Age 60–70** | 15 | 2,127 | $6.496 \pm 4.029$ | $6.632$ | $6.861$ |
+| **Age > 70** | 13 | 1,871 | $7.715 \pm 3.796$ | $7.853$ | $8.267$ |
+
+*Cohort Size Caveat:* With only 14 female subjects and 13–15 subjects per age band, confidence intervals overlap broadly. Observed error differences reflect individual disease severity rather than systematic demographic bias.
+
+---
+
+### 6.14 Longitudinal Surveillance: CUSUM Changepoints & Distribution Drift
+
+In production telemonitoring, detecting true clinical deterioration while avoiding false alerts is critical:
+- **Two-Sided Tabular CUSUM (`src/features/cusum.py`):**
+  - Calibrated parameters: Slack $k = 0.5$, Decision boundary $h = 4.0$ standard deviations.
+  - **Calibrated False-Alarm Rate (FAR):** **4.8%** across the 42 telemonitoring patients.
+  - Displays cumulative deterioration $S^+$ and improvement $S^-$ tracks in the Streamlit Progression Explorer.
+- **Distribution Drift Surveillance (`src/features/drift.py`):**
+  - Out-of-range bounds: Flags biomarkers exceeding the 1st and 99th training percentiles ($|z| > 3.5$ severe outlier).
+  - Population Stability Index (PSI): Decile-binned drift metric ($\text{PSI} > 0.25$ indicates significant distributional shift).
+  - Two-sample Kolmogorov-Smirnov (KS) test for non-parametric divergence.
+
+---
+
+### 6.15 Jackknife+ Cross-Conformal vs. Split-Conformal Prediction Intervals
+
+To address fold-to-fold coverage instability on held-out subjects:
+
+| Conformal Architecture | Mean Empirical Coverage | Coverage SD Across Folds | Mean Interval Width | Minimum Fold Coverage |
+| :--- | :--- | :--- | :--- | :--- |
+| **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
+| **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
+
+*Key Finding:* While split-conformal produced narrower intervals (31.00 pts), it suffered from fold vulnerability (dropping to 41.3% coverage on fold 5). The Jackknife+ cross-conformal predictor aggregates out-of-fold leave-subject-out residuals across the entire cohort, achieving **valid coverage across every single test fold ($\ge 92.96\%$)** with a stable mean coverage of **98.53%**.
+
+---
+
+### 6.16 Multi-Horizon Prognostic Sensitivity Analysis ($H=7$ to $56$ days)
+
+Prognostic sensitivity was systematically evaluated over horizons $H \in [7, 14, 21, 28, 42, 56]$ days (`reports/figures/sensitivity_mae_vs_horizon.png`):
+
+| Horizon ($H$) | Sample Pairs | Zero-Change MAE | Per-Subject Trend MAE | Time-Only MAE | Voice + Time MAE |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
+| **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
+| **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
+| **$H = 28$ Days** | 4,981 | **1.299** | 1.424 | 7.156 | 7.413 |
+| **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
+| **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
+
+*Interpretation:* In early Parkinson's disease, motor UPDRS evolves slowly. For near-term forecasts ($H \le 28$d), persistence achieves low error. Over extended horizons ($H \ge 42$d), zero-change error expands toward 2.40 points, where prognostic trajectory models become increasingly necessary.
+
+---
+
+### 6.17 Edge ONNX Runtime Benchmarking & Raspberry Pi Deployment
+
+To enable low-cost telemonitoring in community health clinics:
+- The LightGBM progression ensemble was exported to ONNX (opset 15) using `onnxmltools`.
+- **Host Benchmark Results (`scripts/benchmark_onnx.py`):**
+  - **Single-Sample Inference Latency:** **0.0048 ms / sample** (4.8 microseconds).
+  - **Throughput:** **197,253 inferences / sec** on CPU.
+  - **Peak Memory Footprint (RSS):** **265.5 MB**.
+  - **Numerical Equivalence:** Maximum absolute deviation vs. native LightGBM = **$6.29 \times 10^{-6}$**.
+- **Raspberry Pi 4 / 5 Setup:** Complete instructions, ALSA audio calibration, and systemd service scripts are documented in [`docs/pi_deployment.md`](file:///Volumes/YK's%20Space/Major_Project/docs/pi_deployment.md).
+
+---
+
+### 6.18 Production Engineering: Docker, GitHub Actions, and Audit Run Log
+
+- **Containerization (`Dockerfile`):** Multi-stage build based on `python:3.12-slim-bookworm`, non-root security user, bundled audio libraries (`libsndfile`, `portaudio`, `ffmpeg`), and healthcheck endpoint.
+- **Continuous Integration (`.github/workflows/ci.yml`):** Automated pipeline executing Ruff linting, full Pytest suite, and artifact integrity checks on every push and pull request.
+- **Audit Run Log (`artifacts/run_log.jsonl`):** Records configuration SHA-256 hash, git commit hash, random seed, execution duration, and metric payloads for every training and benchmark execution.
+
+---
+
 ## 7. Repository File Map & Key Artifacts
 
 ```text
@@ -383,6 +536,9 @@ Major_Project/
 ├── requirements.txt                   # Frozen dependency versions
 ├── config.yaml                        # Central configuration parameters
 ├── Makefile                           # Automated pipeline execution targets
+├── Dockerfile                         # Production multi-stage Docker container
+├── .pre-commit-config.yaml            # Pre-commit git hooks config
+├── .github/workflows/ci.yml           # GitHub Actions continuous integration workflow
 ├── .env.example                       # Environment variable template
 ├── .gitignore                         # Git exclusion rules
 ├── legacy/
@@ -391,43 +547,77 @@ Major_Project/
 │   ├── raw/                           # Downloaded datasets & checksums
 │   │   ├── telemonitoring.csv         # UCI 189 longitudinal data (5,875 rows, 42 subjects)
 │   │   ├── parkinsons_uci.csv         # UCI 174 screening data (195 rows, 32 subjects)
+│   │   ├── PD_AH.zip / HC_AH.zip      # External Figshare telehealth audio archives
 │   │   └── manifest.json              # SHA-256 integrity manifest
 │   ├── processed/                     # Causal engineered feature matrix
+│   ├── patient_history.db             # Local SQLite longitudinal visit store (gitignored)
 │   └── sample_audio.wav               # Synthetic 220 Hz audio sample for app testing
 ├── scripts/
 │   ├── fetch_data.py                  # Idempotent checksummed data fetcher
 │   ├── run_eda.py                     # Exploratory data analysis & figure generator
-│   ├── train_progression.py           # Track A progression, conformal prediction, ablations
-│   ├── train_screening.py             # Track B screening, Platt calibration, domain shift
+│   ├── train_progression.py           # Track A progression, subgroup analysis, and conformal intervals
+│   ├── train_screening.py             # Track B screening, extended features, and domain shift
+│   ├── sensitivity_analysis.py        # Jackknife+ cross-conformal and multi-horizon sensitivity
+│   ├── benchmark_onnx.py              # ONNX tree model export, numerical validation & benchmark
 │   ├── explain.py                     # SHAP TreeExplainer & cross-fold rank stability
 │   └── evaluate.py                    # Formatted comprehensive evaluation summary reporter
 ├── src/
-│   ├── data/                          # Data verification and ingestion modules
+│   ├── data/
+│   │   ├── dataset.py                 # Data ingestion, schema validation, and caching
+│   │   └── patient_store.py           # SQLite visit tracking & causal historical feature generator
 │   ├── features/
+│   │   ├── audio.py                   # Standardized Parselmouth engine (16 MDVP + 27 extended)
 │   │   ├── progression.py             # Causal time-aware features (lags, rolls, slopes)
-│   │   └── audio.py                   # Standardized Parselmouth feature extraction engine
+│   │   ├── signal_view.py             # Glottal pulse detection & cycle-by-cycle wave analysis
+│   │   ├── quality.py                 # Pre-inference audio quality audit (SNR, clipping, duration)
+│   │   ├── robustness.py              # Microphone distortion simulator (gain, bandlimiting, noise)
+│   │   ├── cusum.py                   # Two-sided tabular CUSUM trend changepoint detector
+│   │   └── drift.py                   # Reference distribution profiling, PSI & 2-sample KS drift
 │   ├── models/
 │   │   ├── baselines.py               # Mean, Persistence, Linear Trend, LMM, Ridge
-│   │   ├── progression.py             # Quantile LightGBM & Subject-Grouped Conformal Predictor
+│   │   ├── progression.py             # Quantile LightGBM, Split-Conformal & Jackknife+ Cross-Conformal
 │   │   └── screening.py               # Calibrated screening classifier & threshold tuner
 │   ├── explain/
 │   │   └── progression.py             # SHAP aggregations & rank correlation metrics
+│   ├── reports/
+│   │   └── pdf_report.py              # 1-page clinical research patient PDF summary generator
 │   └── utils/
 │       ├── config.py                  # YAML configuration reader
 │       ├── logging.py                 # Structured logger
+│       ├── run_log.py                 # Audit run logger tracking config hash, seed & commit
 │       └── metrics.py                 # Regression, classification, and bootstrap CIs
 ├── app/
-│   ├── streamlit_app.py               # Main multi-tab Streamlit dashboard
+│   ├── streamlit_app.py               # Main multi-tab Streamlit dashboard (5 tabs)
 │   └── components/
 │       ├── styling.py                 # Teal gradient theme, fonts, stat cards, CSS
-│       ├── tab_screening.py           # Tab 1: Live audio recording & screening
-│       ├── tab_progression.py         # Tab 2: Trajectory explorer & conformal intervals
-│       ├── tab_insights.py            # Tab 3: Model benchmarks, ablations, SHAP plots
-│       └── tab_about.py               # Tab 4: Cohort demographics, limitations, disclaimer
+│       ├── tab_screening.py           # Tab 1: Live audio recording & screening with quality gate
+│       ├── tab_progression.py         # Tab 2: Trajectory explorer, CUSUM, drift, counterfactuals, PDF
+│       ├── tab_signal_view.py         # Tab 3: Glottal pulse waveforms, period & amplitude cycle tracks
+│       ├── tab_insights.py            # Tab 4: Model benchmarks, ablations, SHAP plots
+│       └── tab_about.py               # Tab 5: Cohort demographics, limitations, disclaimer
 ├── docs/
 │   ├── methods.md                     # Academic methods write-up (for project reports)
-│   ├── model_card.md                  # Comprehensive model card (v2.1.0)
+│   ├── model_card.md                  # Comprehensive model card (v2.2.0)
 │   ├── data_card.md                   # Comprehensive dataset card
+│   ├── data_notes.md                  # Trial design notes & subject count resolution
+│   ├── pi_deployment.md               # Step-by-step Raspberry Pi 4/5 edge deployment guide
+│   └── explainability.md              # Plain-language clinical explainability report
+├── reports/figures/                   # Generated SHAP and trajectory artifacts
+│   ├── shap_summary_beeswarm.png      # Global SHAP beeswarm
+│   ├── shap_bar_importance.png        # Mean |SHAP| feature ranking
+│   ├── shap_biomarker_aggregation.png # Base biomarker SHAP aggregation
+│   ├── shap_temporal_pattern_aggregation.png # Temporal representation type aggregation
+│   ├── sensitivity_mae_vs_horizon.png # Forecast error vs horizon H plot
+│   └── patient_timeline_*.png         # Patient UPDRS trajectory & visit SHAP
+└── artifacts/
+    ├── progression_model.joblib       # Serialized Track A progression ensemble
+    ├── progression_model.onnx         # ONNX opset-15 tree model artifact
+    ├── screening_model.joblib         # Serialized Track B screening pipeline
+    ├── progression_features.json      # Exact list of 147 engineered features
+    ├── onnx_benchmark.json            # ONNX edge latency & memory benchmark
+    ├── run_log.jsonl                  # Persistent pipeline audit run log
+    └── metrics.json                   # Consolidated machine-readable benchmark dictionary
+```
 │   ├── data_notes.md                  # Trial design notes & subject count resolution
 │   └── explainability.md              # Plain-language clinical explainability report
 ├── reports/figures/                   # Generated SHAP and trajectory artifacts

@@ -177,3 +177,87 @@ Stability of feature importance rankings across cross-validation folds is quanti
 $$\bar{\rho}_s = \frac{2}{K(K-1)} \sum_{a < b} \rho(\mathbf{r}_a, \mathbf{r}_b)$$
 where $\mathbf{r}_m$ is the feature rank vector generated on fold $m$.
 
+---
+
+## 10. Glottal Pulse Extraction & Pre-Inference Audio Quality Audit
+
+### 10.1 Cycle-by-Cycle Glottal Pulse Detection
+To inspect vocal fold dynamics beyond summary statistics, instantaneous glottal pulse closure events $\{t_k\}_{k=1}^K$ are located via Praat's periodic cross-correlation algorithm:
+$$r_x(\tau) = \frac{\int x(t) x(t+\tau) \, dt}{\sqrt{\int x^2(t) \, dt \int x^2(t+\tau) \, dt}}$$
+The cycle period track and peak amplitude track are given by:
+$$T_k = t_k - t_{k-1}, \quad A_k = \max_{t \in [t_{k-1}, t_k]} |s(t)|$$
+
+### 10.2 Pre-Inference Automated Audio Quality Filtering
+Incoming phonations must pass automated quality gating before predictive inference:
+1. **Sampling Rate Check:** Requires $f_s \ge 22,050\text{ Hz}$ (warns if $< 22.05\text{ kHz}$, rejects if $< 16\text{ kHz}$).
+2. **Acoustic SNR:** Harmonics-to-Noise Ratio (HNR in dB) measured via cross-correlation harmonicity. Requires $\text{SNR} \ge 12.0\text{ dB}$.
+3. **Dynamic Range Clipping:** Fraction of samples where $|s(t)| \ge 0.999 \cdot \max |s(t)|$ must not exceed $0.5\%$.
+4. **Voiced Fraction:** Fraction of periodic voiced frames over total duration must exceed $60\%$.
+5. **Duration:** Optimal duration $3.0 \le \Delta t \le 5.0$ seconds (rejects if $< 0.8\text{ s}$ or $> 15.0\text{ s}$).
+
+---
+
+## 11. Extended Cepstral Biomarkers: CPPS & Mel-Frequency Cepstral Coefficients
+
+In addition to traditional 16 MDVP perturbation metrics, Track B audio extraction incorporates:
+1. **Cepstral Peak Prominence Smoothed (CPPS):**
+   $$\text{CPPS} = 10 \log_{10} \left( \frac{\mathcal{C}(\text{quefrency}_{\text{peak}})}{\mathcal{C}_{\text{regression}}(\text{quefrency}_{\text{peak}})} \right)$$
+   computed after running time-averaging (2 ms frames) and quefrency smoothing across the power cepstrogram.
+2. **13 MFCCs and 13 Delta MFCCs:**
+   Computed through 32 triangular filterbanks linearly spaced along the Mel frequency scale:
+   $$m = 2595 \log_{10}(1 + f / 700)$$
+   followed by Discrete Cosine Transform (DCT-II) and finite-difference delta trajectories:
+   $$d_t = \frac{\sum_{n=1}^N n (c_{t+n} - c_{t-n})}{2 \sum_{n=1}^N n^2}$$
+
+---
+
+## 12. Robustness Simulation & Microphone Confounding
+
+### 12.1 Systematic Acoustic Perturbation Testing
+Acoustic stability is evaluated under 7 synthetic distortion regimes:
+- Linear Gain: $s'(t) = s(t) \cdot 10^{\Delta G / 20}$ for $\Delta G \in \{-6\text{ dB}, +6\text{ dB}\}$.
+- Bandlimiting: 8th-order Chebyshev bandpass filter restricting frequencies to $[300, 3400]\text{ Hz}$.
+- Resampling: Sinc interpolation downsampling to $16\text{ kHz}$ and $8\text{ kHz}$.
+- Additive Gaussian White Noise: Calibrated to target SNR ($20\text{ dB}$ and $12\text{ dB}$):
+  $$\sigma_{\text{noise}} = \text{RMS}(s) \cdot 10^{-\text{SNR}_{\text{dB}} / 20}$$
+
+### 12.2 Quantile Feature Harmonisation
+To mitigate recording site domain shift between sound-booth ($\mathcal{D}_{\text{UCI}}$) and telehealth mobile audio ($\mathcal{D}_{\text{Figshare}}$), non-linear quantile alignment maps feature distributions to a reference Gaussian prior:
+$$\tilde{x}_{i,j} = \Phi^{-1} \left( \frac{\text{Rank}(x_{i,j}) - 0.5}{N_{\text{source}}} \right)$$
+where $\Phi^{-1}$ is the inverse standard normal cumulative distribution function.
+
+---
+
+## 13. Subject-Level Cross-Conformal Prediction (Jackknife+)
+
+To eliminate fold-to-fold coverage volatility on held-out patients, we implement subject-level Jackknife+ cross-conformal prediction:
+1. Outer training subjects are partitioned into $K$ disjoint groups $\{\mathcal{G}_k\}_{k=1}^K$.
+2. For each fold $k$, model $\hat{f}_{-k}$ is trained on subjects $\bigcup_{j \neq k} \mathcal{G}_j$, and out-of-fold non-conformity residuals are recorded:
+   $$R_i = |y_i - \hat{f}_{-k(i)}(\mathbf{x}_i)|, \quad \forall i \in \mathcal{G}_k$$
+3. For a novel query observation $\mathbf{x}$, the $(1-\alpha)$ cross-conformal prediction interval is:
+   $$\hat{C}_{n,\alpha}(\mathbf{x}) = \left[ \text{Quantile}_{\alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) - R_i \}_{i=1}^n \right), \; \text{Quantile}_{1 - \alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) + R_i \}_{i=1}^n \right) \right]$$
+This guarantees rigorous, distribution-free coverage under leave-subject-out exchangeability.
+
+---
+
+## 14. Longitudinal Surveillance: CUSUM & Feature Drift
+
+### 14.1 Two-Sided Tabular CUSUM Changepoint Detection
+To distinguish true neurological progression from day-to-day voice variability, standardized observations $z_t = (x_t - \mu_0) / \sigma_0$ accumulate through recursive equations:
+$$S_t^+ = \max(0, \, S_{t-1}^+ + z_t - k), \quad S_t^- = \max(0, \, S_{t-1}^- - z_t - k)$$
+An alert is raised when $\max(S_t^+, S_t^-) \ge h$. Calibrated parameters ($k=0.5, h=4.0$) yield an empirical false-alarm rate (FAR) of **$4.8\%$** across the 42 telemonitoring subjects.
+
+### 14.2 Population Stability Index (PSI)
+Distributional divergence of incoming feature batches against training reference distributions is quantified via decile binning:
+$$\text{PSI} = \sum_{b=1}^{10} (P_b - Q_b) \ln\left( \frac{P_b}{Q_b} \right)$$
+where $P_b$ and $Q_b$ represent the sample fractions in bin $b$ for the reference cohort and novel test batch, respectively.
+
+---
+
+## 15. Edge Runtime Optimization & Embedded Validation (ONNX)
+
+The LightGBM progression model is compiled to the Open Neural Network Exchange (ONNX opset 15) format:
+- Evaluated via `onnxruntime.InferenceSession` under `CPUExecutionProvider`.
+- Execution latency, throughput, and memory footprint are profiled using monotonic clock timers and `getrusage(RUSAGE_SELF)`.
+- Numerical validity requires $\max |\hat{y}_{\text{native}} - \hat{y}_{\text{ONNX}}| \le 10^{-4}$ across validation batches.
+

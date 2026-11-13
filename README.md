@@ -115,10 +115,76 @@ All metrics below are generated directly by reproducible code with fixed seeds (
 > **Resolving the Legacy 93.2% Accuracy Illusion & Subject Count Erratum:**  
 > The legacy Colab export (`neuro_vox_1.py`) reported 93.2% test accuracy by using unstratified `train_test_split(..., test_size=0.3)`. Because each subject contributed 6–7 phonations, the model memorized patient vocal tract acoustics across splits. When evaluated strictly with subject-grouped cross-validation (`GroupKFold` on parsed subject IDs), real-world generalizability drops to 56.1%. *(Note: While the original 2007 paper text cites 31 people, parsing the raw `name` column reveals 32 distinct subject tokens `S01`–`S50` [24 PD, 8 HC]; all 32 are preserved to ensure zero-leakage subject grouping).*
 
-### 2.8 Acoustic Data-Source Confounder Experiment
+### 2.8 Acoustic Data-Source Confounder Experiment & Harmonisation
 To test whether acoustic voice features capture true neurological dysarthria or recording hardware artifacts:
 * An auxiliary classifier trained to distinguish sound-booth recordings (UCI 174) from at-home telemonitoring microphones (UCI 189) achieves **67.18% accuracy** (chance = 50.0%) using vocal perturbation features alone.
-* This proves that voice biomarkers are sensitive to acoustic environments, room reverberation, and microphone frequency response.
+* When testing cross-dataset transfer against external telehealth recordings (Figshare, $N=81$), raw unharmonized classifiers achieve **AUROC < 0.50** (worse than random chance), while an unharmonized RF discriminates recording source with **94.47% accuracy**.
+* Non-linear quantile harmonisation reduces source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), mitigating hardware confounding.
+
+### 2.9 Track A: Demographic Subgroup Analysis (Sex & Age Stratification)
+*Disaggregated motor UPDRS nowcast evaluation across demographic strata.*
+
+| Subgroup Stratum | Number of Subjects ($N$) | Number of Records ($n$) | MAE (Mean ± SD) | Weighted MAE | RMSE Mean |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Male (0)** | 28 | 4,008 | $7.017 \pm 3.484$ | $7.095$ | $7.441$ |
+| **Female (1)** | 14 | 1,867 | $7.490 \pm 4.389$ | $7.589$ | $8.062$ |
+| **Age < 60** | 14 | 1,877 | $7.399 \pm 3.602$ | $7.357$ | $7.917$ |
+| **Age 60–70** | 15 | 2,127 | $6.496 \pm 4.029$ | $6.632$ | $6.861$ |
+| **Age > 70** | 13 | 1,871 | $7.715 \pm 3.796$ | $7.853$ | $8.267$ |
+
+*Cohort Size Caveat:* With $N=42$ total subjects, confidence intervals across demographic strata overlap broadly. Inter-individual clinical disease severity dominates over demographic bias.
+
+### 2.10 Track A: Jackknife+ Cross-Conformal Prediction Intervals
+*Eliminating outer fold coverage volatility on held-out subjects (90% nominal confidence).*
+
+| Calibration Framework | Mean Empirical Coverage | Coverage SD Across Folds | Mean Interval Width | Minimum Fold Coverage |
+| :--- | :--- | :--- | :--- | :--- |
+| **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
+| **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
+
+*Key Result:* Jackknife+ cross-conformal prediction provides rigorous distribution-free coverage across every single test fold ($\ge 92.96\%$) with an overall empirical coverage of **98.53%**.
+
+### 2.11 Track A: Multi-Horizon Prognostic Sensitivity ($H=7$ to $56$ Days)
+*Evaluating prognostic degradation across horizons ($N=4,068$ to $5,799$ pairs).*
+
+| Forecast Horizon ($H$) | Sample Pairs | Zero-Change MAE | Per-Subject Trend MAE | Time-Only MAE | Voice + Time MAE |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
+| **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
+| **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
+| **$H = 28$ Days** | 4,981 | **1.299** | 1.424 | 7.156 | 7.413 |
+| **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
+| **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
+
+### 2.12 Track B: Audio Extractor Extended 43 Features (CPPS & MFCCs)
+*Subject-Wise GroupKFold on 32 subjects comparing canonical MDVP vs extended features.*
+
+| Feature Representation | Feature Count | AUROC | PR-AUC | Balanced Accuracy | Sensitivity | Specificity | Brier Score |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Base 16 MDVP** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
+| **Extended 43 Features** | 16 MDVP + CPPS + 26 MFCCs | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
+| **Delta Improvement** | +27 Features | **+0.0160** | -0.0009 | **+1.72%** | **+1.36%** | **+2.08%** | **-0.0044** |
+
+### 2.13 Track B: Microphone Distortion & Robustness Simulation
+*Simulated hardware distortions on held-out recordings.*
+
+| Acoustic Condition | Signal Modification | Model Prediction (PD Prob) | Shift ($\Delta$) | Impact |
+| :--- | :--- | :--- | :--- | :--- |
+| **Clean Baseline** | None | 0.4462 | 0.0000 | Negative (Healthy) |
+| **Gain (+6 dB / -6 dB)**| Amplitude scaled $\times 2.0 / 0.5$ | 0.4462 | 0.0000 | **Invariant** (70 dB Normalization) |
+| **Bandlimiting / Resampling**| 300–3400 Hz / 16k / 8k | 0.4462 | 0.0000 | Invariant |
+| **Mild Noise (20 dB SNR)**| Gaussian white noise | 0.3771 | -0.0691 | Negative (Healthy) |
+| **High Noise (12 dB SNR)**| Gaussian white noise | **0.8442** | **+0.3979** | **False-Positive Flip** |
+
+*Takeaway:* 70 dB intensity normalization guarantees exact invariance to linear gain differences. However, ambient background noise at 12 dB SNR elevates jitter and shimmer, triggering a severe false-positive shift (+0.398).
+
+### 2.14 Edge ONNX Runtime Benchmarking (Host Machine)
+*LightGBM progression tree model compiled to ONNX opset 15.*
+* **Single-Sample Inference Latency:** **0.0048 ms / sample** (4.8 microseconds).
+* **Inference Throughput:** **197,253 samples / sec**.
+* **Memory Footprint:** **265.5 MB peak RSS**.
+* **Numerical Fidelity:** Max absolute deviation vs. native LightGBM = **$6.29 \times 10^{-6}$**.
+* **Raspberry Pi Deployment:** Complete ALSA calibration, audio interface rules, and systemd service scripts are documented in [`docs/pi_deployment.md`](file:///Volumes/YK's%20Space/Major_Project/docs/pi_deployment.md).
 
 ---
 
