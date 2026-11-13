@@ -1543,5 +1543,109 @@
       }
     },
     "cohort_size_caveat": "The cohort comprises only 42 total subjects (28 male, 14 female; 14 aged <60, 15 aged 60-70, and 13 aged >70). Due to small subgroup sizes, confidence intervals overlap broadly, and inter-individual anatomical differences dominate over demographic group effects."
+  },
+  "cross_conformal_jackknife_plus_comparison": {
+    "nominal_coverage": 0.9,
+    "split_conformal_v2_1": {
+      "mean_coverage": 0.8119,
+      "std_coverage": 0.203,
+      "mean_interval_width": 31.0,
+      "fold_coverages": [
+        0.8558,
+        0.9611,
+        0.9447,
+        0.885,
+        0.4132
+      ]
+    },
+    "cross_conformal_jackknife_plus": {
+      "mean_coverage": 0.9853,
+      "std_coverage": 0.0278,
+      "mean_interval_width": 39.99,
+      "fold_coverages": [
+        0.9296,
+        1.0,
+        1.0,
+        1.0,
+        0.9967
+      ]
+    },
+    "coverage_delta": 0.1733,
+    "width_delta": 8.99
+  },
+  "progression_sensitivity_analysis": {
+    "forecast_horizons": {
+      "H_7d": {
+        "horizon_days": 7,
+        "n_pairs": 5799,
+        "mae_zero_change": 0.326,
+        "mae_per_subject_trend": 0.819,
+        "mae_time_only": 7.221,
+        "mae_voice_and_time": 7.364
+      },
+      "H_14d": {
+        "horizon_days": 14,
+        "n_pairs": 5414,
+        "mae_zero_change": 0.663,
+        "mae_per_subject_trend": 1.008,
+        "mae_time_only": 7.134,
+        "mae_voice_and_time": 7.351
+      },
+      "H_21d": {
+        "horizon_days": 21,
+        "n_pairs": 5199,
+        "mae_zero_change": 0.989,
+        "mae_per_subject_trend": 1.208,
+        "mae_time_only": 7.112,
+        "mae_voice_and_time": 7.284
+      },
+      "H_28d": {
+        "horizon_days": 28,
+        "n_pairs": 4981,
+        "mae_zero_change": 1.299,
+        "mae_per_subject_trend": 1.424,
+        "mae_time_only": 7.156,
+        "mae_voice_and_time": 7.413
+      },
+      "H_42d": {
+        "horizon_days": 42,
+        "n_pairs": 4489,
+        "mae_zero_change": 1.882,
+        "mae_per_subject_trend": 1.882,
+        "mae_time_only": 7.524,
+        "mae_voice_and_time": 7.459
+      },
+      "H_56d": {
+        "horizon_days": 56,
+        "n_pairs": 4068,
+        "mae_zero_change": 2.398,
+        "mae_per_subject_trend": 2.417,
+        "mae_time_only": 7.178,
+        "mae_voice_and_time": 7.579
+      }
+    },
+    "baseline_window_lengths": {
+      "window_3d": {
+        "window_days": 3,
+        "mean_abs_delta_from_baseline": 3.051,
+        "std_delta": 4.024
+      },
+      "window_7d": {
+        "window_days": 7,
+        "mean_abs_delta_from_baseline": 2.978,
+        "std_delta": 3.94
+      },
+      "window_14d": {
+        "window_days": 14,
+        "mean_abs_delta_from_baseline": 2.838,
+        "std_delta": 3.793
+      },
+      "window_21d": {
+        "window_days": 21,
+        "mean_abs_delta_from_baseline": 2.716,
+        "std_delta": 3.669
+      }
+    },
+    "figure_artifact": "reports/figures/sensitivity_mae_vs_horizon.png"
   }
 }

@@ -139,6 +139,100 @@ class SubjectGroupedConformalPredictor:
         return point, lower, upper
 
 
+class SubjectCrossConformalPredictor:
+    """Subject-level Cross-Conformal (CV+ / Jackknife+ style) Prediction Intervals.
+
+    Constructs predictive distribution intervals by ensembling out-of-fold models
+    trained across GroupKFold subject partitions:
+    - Fold models: {f_{-k}}_{k=1}^K
+    - Calibration residuals: R_i = |y_i - f_{-k(i)}(x_i)|
+    - Conformal bounds:
+        L(x) = Quantile_alpha( { f_{-k(i)}(x) - R_i } )
+        U(x) = Quantile_{1-alpha}( { f_{-k(i)}(x) + R_i } )
+    """
+    def __init__(self, base_params: Optional[Dict[str, Any]] = None, alpha: float = 0.10, n_splits: int = 5, random_state: int = 42):
+        self.params = base_params.copy() if base_params else {}
+        self.alpha = alpha
+        self.n_splits = n_splits
+        self.random_state = random_state
+        self.scalers_: List[StandardScaler] = []
+        self.models_: List[lgb.LGBMRegressor] = []
+        self.sample_fold_indices_: np.ndarray = np.array([])
+        self.oof_residuals_: np.ndarray = np.array([])
+
+    def fit(self, X: np.ndarray, y: np.ndarray, groups: np.ndarray):
+        """Fit K fold models and collect out-of-fold residuals for cross-conformal prediction."""
+        from sklearn.model_selection import GroupKFold
+        gkf = GroupKFold(n_splits=self.n_splits)
+
+        self.scalers_ = []
+        self.models_ = []
+        self.sample_fold_indices_ = np.zeros(len(X), dtype=int)
+        self.oof_residuals_ = np.zeros(len(X), dtype=float)
+
+        for fold_idx, (train_idx, val_idx) in enumerate(gkf.split(X, y, groups=groups)):
+            scaler = StandardScaler()
+            X_tr_s = scaler.fit_transform(X[train_idx])
+            y_tr = y[train_idx]
+
+            model = lgb.LGBMRegressor(
+                random_state=self.random_state + fold_idx,
+                verbose=-1,
+                n_jobs=-1,
+                **self.params
+            )
+            model.fit(X_tr_s, y_tr)
+
+            # Compute out-of-fold residual
+            X_val_s = scaler.transform(X[val_idx])
+            val_preds = model.predict(X_val_s)
+            self.oof_residuals_[val_idx] = np.abs(y[val_idx] - val_preds)
+            self.sample_fold_indices_[val_idx] = fold_idx
+
+            self.scalers_.append(scaler)
+            self.models_.append(model)
+
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        """Ensemble point prediction (average across all K fold models)."""
+        preds = np.zeros((len(self.models_), len(X)))
+        for k, (scaler, model) in enumerate(zip(self.scalers_, self.models_)):
+            X_s = scaler.transform(X)
+            preds[k] = model.predict(X_s)
+        return np.mean(preds, axis=0)
+
+    def predict_intervals(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Compute CV+ / Jackknife+ conformal prediction intervals for test points."""
+        n_test = len(X)
+        point_preds = self.predict(X)
+
+        # Precompute predictions from each fold model on test set: shape (K, n_test)
+        fold_test_preds = np.zeros((len(self.models_), n_test))
+        for k, (scaler, model) in enumerate(zip(self.scalers_, self.models_)):
+            X_s = scaler.transform(X)
+            fold_test_preds[k] = model.predict(X_s)
+
+        # For each calibration sample i (from fold k=sample_fold_indices_[i]):
+        # Lower bound candidate = f_{-k}(x) - R_i
+        # Upper bound candidate = f_{-k}(x) + R_i
+        k_indices = self.sample_fold_indices_  # shape (n_cal,)
+        R = self.oof_residuals_               # shape (n_cal,)
+
+        # Vectorized candidate calculation: shape (n_cal, n_test)
+        # fold_test_preds[k_indices] has shape (n_cal, n_test)
+        f_k_x = fold_test_preds[k_indices]  # (n_cal, n_test)
+        lower_candidates = f_k_x - R[:, np.newaxis]
+        upper_candidates = f_k_x + R[:, np.newaxis]
+
+        # Quantiles over calibration samples
+        lower_bounds = np.quantile(lower_candidates, self.alpha / 2.0, axis=0)
+        upper_bounds = np.quantile(upper_candidates, 1.0 - (self.alpha / 2.0), axis=0)
+        upper_bounds = np.maximum(upper_bounds, lower_bounds + 0.1)
+
+        return point_preds, lower_bounds, upper_bounds
+
+
 class QuantileProgressionEnsemble:
     """Ensemble for point prediction and uncertainty prediction intervals [q_0.05, q_0.95]."""
     def __init__(self, base_params: Optional[Dict[str, Any]] = None, random_state: int = 42):
