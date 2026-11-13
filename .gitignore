@@ -53,6 +53,9 @@ htmlcov/
 # Local databases
 *.db
 data/*.db
+
+# Test reports
+reports/test_*.pdf
 htmlcov/
 
 # App temporary files
