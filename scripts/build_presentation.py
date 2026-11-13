@@ -8,6 +8,7 @@ Adheres strictly to:
 - 6 panel Q&As in the Slide 10 speaker notes.
 """
 from pathlib import Path
+import os
 import pptx
 from pptx.util import Inches, Pt
 from pptx.enum.text import PP_ALIGN
@@ -239,10 +240,10 @@ def build_presentation():
     )
 
     # =========================================================================
+    # =========================================================================
     # SLIDE 3: Introduction
     # =========================================================================
     slide3 = prs.slides[2]
-    # Clear existing shapes on slide3
     for s in list(slide3.shapes):
         sp_elem = s._element
         sp_elem.getparent().remove(sp_elem)
@@ -251,20 +252,19 @@ def build_presentation():
     add_slide_header(slide3, "Introduction")
 
     # Content bullets
-    tb3 = slide3.shapes.add_textbox(Inches(0.45), Inches(1.20), Inches(9.10), Inches(3.60))
+    tb3 = slide3.shapes.add_textbox(Inches(0.45), Inches(1.18), Inches(9.10), Inches(1.95))
     tf3 = tb3.text_frame
     tf3.word_wrap = True
     tf3.margin_left = tf3.margin_top = tf3.margin_right = tf3.margin_bottom = 0
 
     bullets_s3 = [
-        ("Parkinson's Disease (PD): ", "Progressive neurodegenerative movement disorder characterized by cardinal motor symptoms: rest tremor, rigidity, bradykinesia, and postural instability [1]."),
-        ("Clinical Progression Tracking: ", "Monitored via the MDS-UPDRS Part III (motor score 0–108); requires infrequent in-person clinic visits, subjective clinical scoring, and travel burden for mobility-impaired patients."),
-        ("Early Acoustic Manifestations: ", "Laryngeal muscle rigidity and hypophonia impair vocal fold vibration in over 90% of patients; vocal perturbation biomarkers can be captured non-invasively using consumer microphones."),
-        ("Role of Machine Learning & Explainability: ", "ML models can map longitudinal vocal patterns to continuous motor severity; transparent feature attributions are essential for clinical trust and verification."),
+        ("Parkinson's Disease (PD): ", "Progressive neurodegenerative movement disorder (rest tremor, rigidity, bradykinesia); clinically tracked via the MDS-UPDRS Part III motor score (0–108) requiring infrequent hospital visits [1]."),
+        ("Early Acoustic Manifestations: ", "Subclinical laryngeal rigidity and hypophonia impair vocal fold vibration in over 90% of early-stage patients, producing non-invasively detectable vocal perturbation biomarkers."),
+        ("Time-Aware ML & Explainability: ", "Machine learning maps longitudinal voice patterns to continuous motor progression; transparent feature attributions are essential for clinical trust and verification."),
     ]
     for idx, (b_bold, b_text) in enumerate(bullets_s3):
         p = tf3.paragraphs[0] if idx == 0 else tf3.add_paragraph()
-        p.space_after = Pt(10)
+        p.space_after = Pt(4)
         p.level = 0
         r_bullet = p.add_run()
         r_bullet.text = "• "
@@ -273,71 +273,27 @@ def build_presentation():
         r_bold = p.add_run()
         r_bold.text = b_bold
         r_bold.font.bold = True
-        r_bold.font.size = Pt(14)
+        r_bold.font.size = Pt(13)
         r_bold.font.color.rgb = DARK_GRAY
         r_norm = p.add_run()
         r_norm.text = b_text
-        r_norm.font.size = Pt(14)
+        r_norm.font.size = Pt(13)
         r_norm.font.color.rgb = DARK_GRAY
 
-    # Visual Pipeline Diagram: 4 horizontal boxes with connecting arrows
-    box_w = Inches(1.95)
-    box_h = Inches(1.20)
-    box_y = Inches(5.15)
-    arrow_w = Inches(0.35)
-
-    stages = [
-        ("Sustained Phonation", "Acoustic /a/ Audio\n(44.1 kHz, 3–5s)"),
-        ("Acoustic Biomarkers", "Jitter, Shimmer, HNR\nRPDE, PPE (16 MDVP)"),
-        ("Time-Aware Causal ML", "Lag-k, Rolling 7d/14d\nBaseline Deltas & Slopes"),
-        ("Progression & Explain", "Nowcast / Forecast\nConformal CI & SHAP"),
-    ]
-
-    curr_x = Inches(0.45)
-    for idx, (title, desc) in enumerate(stages):
-        shape = slide3.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, curr_x, box_y, box_w, box_h)
-        shape.fill.solid()
-        shape.fill.fore_color.rgb = LIGHT_BG
-        shape.line.color.rgb = SRM_BLUE
-        shape.line.width = Pt(1.5)
-
-        tf = shape.text_frame
-        tf.word_wrap = True
-        tf.margin_top = Inches(0.08)
-        p1 = tf.paragraphs[0]
-        p1.alignment = PP_ALIGN.CENTER
-        r1 = p1.add_run()
-        r1.text = title
-        r1.font.bold = True
-        r1.font.size = Pt(12)
-        r1.font.color.rgb = SRM_BLUE
-
-        p2 = tf.add_paragraph()
-        p2.alignment = PP_ALIGN.CENTER
-        r2 = p2.add_run()
-        r2.text = desc
-        r2.font.size = Pt(10)
-        r2.font.color.rgb = DARK_GRAY
-
-        curr_x += box_w
-
-        if idx < len(stages) - 1:
-            arrow = slide3.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, curr_x + Inches(0.05), box_y + Inches(0.40), arrow_w, Inches(0.35))
-            arrow.fill.solid()
-            arrow.fill.fore_color.rgb = SRM_RED
-            arrow.line.color.rgb = SRM_RED
-            curr_x += arrow_w + Inches(0.10)
+    # Illustrative Graphic: Vocal Tract -> Microphone/IoT -> Waveform/Spectrogram -> AI Progression Curve
+    img3_path = "assets/intro_illustration.jpg"
+    if os.path.exists(img3_path):
+        slide3.shapes.add_picture(img3_path, Inches(0.45), Inches(3.20), width=Inches(9.10), height=Inches(3.55))
 
     add_footnote(slide3, "[1] Postuma et al., 'MDS clinical diagnostic criteria for Parkinson's disease', Movement Disorders, 2015.")
     slide3.notes_slide.notes_text_frame.text = (
-        "Presenter: GVS Keerthana. (~50s) Parkinson's disease is the second most common neurodegenerative disorder, "
-        "primarily characterized by motor deficits including tremor, muscular rigidity, and bradykinesia. In clinical neurology, "
-        "disease progression is monitored using the motor examination of the Movement Disorder Society UPDRS scale, which scores severity from 0 to 108. "
-        "However, physical clinic visits are infrequent—typically occurring only every three to six months—and impose a substantial travel burden on elderly, mobility-impaired patients. "
-        "Importantly, vocal impairment, termed hypophonia, emerges early in the disease course due to laryngeal rigidity. "
-        "By capturing sustained phonations on standard microphones, we extract classical acoustic perturbation biomarkers. "
-        "As shown in our pipeline diagram, our framework maps these voice biomarkers through a time-aware machine learning pipeline "
-        "to continuously predict motor symptom progression while providing explainable feature attributions."
+        "Presenter: GVS Keerthana. (~50s) Parkinson's disease is the second most common neurodegenerative disorder globally, "
+        "characterized by tremor, muscle rigidity, and bradykinesia. In clinical practice, disease progression is tracked using the motor part "
+        "of the Movement Disorder Society Unified Parkinson's Disease Rating Scale. However, clinical examinations are infrequent, require physical hospital travel, "
+        "and suffer from inter-rater subjectivity. Interestingly, vocal impairment emerges very early: laryngeal muscle rigidity impairs vocal fold vibration "
+        "in over 90% of early-stage patients. By extracting acoustic perturbation biomarkers from sustained phonations, machine learning can remotely monitor motor severity, "
+        "provided that predictions are paired with transparent explainability. As illustrated in the bottom diagram, our framework captures sustained vocal /a/ phonations, "
+        "extracts canonical perturbation biomarkers, models progression continuously across time, and presents neurologists with explainable SHAP drivers."
     )
 
     # =========================================================================
@@ -351,120 +307,47 @@ def build_presentation():
     set_slide_number(slide4, "4")
     add_slide_header(slide4, "Domain Background and Motivation", "Domain Background: Pathology, Acoustic Biomarkers & Public Cohorts")
 
-    # Top bullet
-    tb4_top = slide4.shapes.add_textbox(Inches(0.45), Inches(1.25), Inches(9.10), Inches(0.70))
+    # Top bullets
+    tb4_top = slide4.shapes.add_textbox(Inches(0.45), Inches(1.10), Inches(9.10), Inches(1.30))
     tf4_top = tb4_top.text_frame
     tf4_top.word_wrap = True
     tf4_top.margin_left = tf4_top.margin_top = tf4_top.margin_right = tf4_top.margin_bottom = 0
-    p = tf4_top.paragraphs[0]
-    p.level = 0
-    r_bullet = p.add_run()
-    r_bullet.text = "• "
-    r_bullet.font.bold = True
-    r_bullet.font.color.rgb = SRM_BLUE
-    r_bold = p.add_run()
-    r_bold.text = "Pathophysiology of Parkinsonian Dysarthria: "
-    r_bold.font.bold = True
-    r_bold.font.size = Pt(13.5)
-    r_bold.font.color.rgb = DARK_GRAY
-    r_norm = p.add_run()
-    r_norm.text = "Degeneration of basal ganglia circuits impairs vocal fold adduction velocity and respiratory drive, causing pitch instability, loudness perturbations, and turbulent air leakage."
-    r_norm.font.size = Pt(13.5)
-    r_norm.font.color.rgb = DARK_GRAY
 
-    # Biomarker Table
-    table_shape = slide4.shapes.add_table(5, 3, Inches(0.45), Inches(2.05), Inches(9.10), Inches(2.70))
-    table = table_shape.table
-    table.columns[0].width = Inches(2.30)
-    table.columns[1].width = Inches(3.20)
-    table.columns[2].width = Inches(3.60)
-
-    headers = ["Biomarker Family", "Clinical Acoustic Metrics", "Physiological Deficit Indicated"]
-    for col_idx, h in enumerate(headers):
-        cell = table.cell(0, col_idx)
-        cell.fill.solid()
-        cell.fill.fore_color.rgb = SRM_BLUE
-        p = cell.text_frame.paragraphs[0]
-        p.alignment = PP_ALIGN.LEFT
-        r = p.add_run()
-        r.text = h
-        r.font.bold = True
-        r.font.size = Pt(12)
-        r.font.color.rgb = WHITE
-
-    rows_data = [
-        ("Frequency Perturbation", "Jitter (local, RAP, PPQ5, DDP)", "Pitch cycle-to-cycle irregularity; vocal fold tension control deficit"),
-        ("Amplitude Perturbation", "Shimmer (local, APQ3, APQ11, DDA)", "Loudness cycle-to-cycle variation; incomplete vocal fold adduction"),
-        ("Turbulence / Noise", "HNR (Harmonics-to-Noise), NHR", "Glottal air leakage, hoarseness, and elevated turbulent breathiness"),
-        ("Nonlinear Dynamics", "PPE (Pitch Period Entropy), RPDE, DFA", "Inability to maintain steady fundamental frequency; vocal chaos"),
+    bullets_s4 = [
+        ("Pathophysiology of Parkinsonian Dysarthria: ", "Basal ganglia degeneration impairs vocal fold adduction velocity and respiratory drive, causing incomplete glottic closure, pitch instability (jitter), loudness variations (shimmer), and turbulent air leakage (reduced HNR)."),
+        ("Public Benchmark Datasets: ", "UCI Telemonitoring (#189; 42 early-PD patients, 5,875 phonations, 6-month trial) with longitudinal motor_UPDRS [2]; UCI Screening (#174; 195 recordings, 32 parsed subjects) [3]."),
     ]
-    for row_idx, r_data in enumerate(rows_data):
-        for col_idx, val in enumerate(r_data):
-            cell = table.cell(row_idx + 1, col_idx)
-            cell.fill.solid()
-            cell.fill.fore_color.rgb = LIGHT_BG if row_idx % 2 == 0 else WHITE
-            p = cell.text_frame.paragraphs[0]
-            p.alignment = PP_ALIGN.LEFT
-            r = p.add_run()
-            r.text = val
-            r.font.size = Pt(11)
-            if col_idx == 0:
-                r.font.bold = True
-                r.font.color.rgb = SRM_BLUE
-            else:
-                r.font.color.rgb = DARK_GRAY
+    for idx, (b_bold, b_text) in enumerate(bullets_s4):
+        p = tf4_top.paragraphs[0] if idx == 0 else tf4_top.add_paragraph()
+        p.space_after = Pt(3)
+        p.level = 0
+        r_bullet = p.add_run()
+        r_bullet.text = "• "
+        r_bullet.font.bold = True
+        r_bullet.font.color.rgb = SRM_BLUE
+        r_bold = p.add_run()
+        r_bold.text = b_bold
+        r_bold.font.bold = True
+        r_bold.font.size = Pt(11.5)
+        r_bold.font.color.rgb = DARK_GRAY
+        r_norm = p.add_run()
+        r_norm.text = b_text
+        r_norm.font.size = Pt(11.5)
+        r_norm.font.color.rgb = DARK_GRAY
 
-    # Bottom bullet: Public Cohorts
-    tb4_bot = slide4.shapes.add_textbox(Inches(0.45), Inches(4.90), Inches(9.10), Inches(1.80))
-    tf4_bot = tb4_bot.text_frame
-    tf4_bot.word_wrap = True
-    tf4_bot.margin_left = tf4_bot.margin_top = tf4_bot.margin_right = tf4_bot.margin_bottom = 0
-
-    p_c = tf4_bot.paragraphs[0]
-    r_b = p_c.add_run()
-    r_b.text = "• "
-    r_b.font.bold = True
-    r_b.font.color.rgb = SRM_BLUE
-    r_t = p_c.add_run()
-    r_t.text = "Public Benchmark Datasets in Literature:"
-    r_t.font.bold = True
-    r_t.font.size = Pt(13.5)
-    r_t.font.color.rgb = DARK_GRAY
-
-    p_d1 = tf4_bot.add_paragraph()
-    p_d1.level = 1
-    p_d1.space_before = Pt(3)
-    r_sub1 = p_d1.add_run()
-    r_sub1.text = "– UCI Parkinsons Telemonitoring (Dataset #189): "
-    r_sub1.font.bold = True
-    r_sub1.font.size = Pt(12.5)
-    r_sub1.font.color.rgb = SRM_RED
-    r_sub1_t = p_d1.add_run()
-    r_sub1_t.text = "42 early-PD patients, 5,875 at-home phonations over a 6-month clinical trial with longitudinal motor_UPDRS (mean age: 64.8 yrs; 28 Male, 14 Female) [2]."
-    r_sub1_t.font.size = Pt(12)
-    r_sub1_t.font.color.rgb = DARK_GRAY
-
-    p_d2 = tf4_bot.add_paragraph()
-    p_d2.level = 1
-    p_d2.space_before = Pt(3)
-    r_sub2 = p_d2.add_run()
-    r_sub2.text = "– UCI Parkinsons Screening (Dataset #174): "
-    r_sub2.font.bold = True
-    r_sub2.font.size = Pt(12.5)
-    r_sub2.font.color.rgb = SRM_RED
-    r_sub2_t = p_d2.add_run()
-    r_sub2_t.text = "195 sound-booth recordings across 32 parsed individuals (24 PD, 8 Healthy Controls) used for baseline cross-sectional screening [3]."
-    r_sub2_t.font.size = Pt(12)
-    r_sub2_t.font.color.rgb = DARK_GRAY
+    # Illustrative Graphic: Comparative Laryngoscopic Diagrams + Waveforms of Jitter, Shimmer, HNR
+    img4_path = "assets/slide4_biomarker_mechanics.jpg"
+    if os.path.exists(img4_path):
+        slide4.shapes.add_picture(img4_path, Inches(0.45), Inches(2.48), width=Inches(9.10), height=Inches(4.30))
 
     add_footnote(slide4, "[2] Tsanas et al., IEEE Trans. Biomed. Eng., 2010. [3] Little et al., IEEE Trans. Biomed. Eng., 2009.")
     slide4.notes_slide.notes_text_frame.text = (
-        "Presenter: GVS Keerthana. (~50s) Delving deeper into domain background, Parkinsonian dysarthria stems from impaired motor control of the larynx. "
-        "As detailed in our table, vocal impairment is measured through four classical feature categories: frequency perturbation, or jitter, which captures pitch cycle-to-cycle instability; "
-        "amplitude perturbation, or shimmer, which reflects loudness irregularities and incomplete glottal closure; harmonics-to-noise ratio, or HNR, which quantifies turbulent air leakage; "
-        "and nonlinear dynamical metrics such as Pitch Period Entropy (PPE) and recurrence period density entropy (RPDE), which quantify vocal chaos. "
-        "In our research, we leverage two canonical public benchmarks: the UCI Telemonitoring cohort comprising 5,875 recordings from 42 patients over six months, "
-        "and the UCI 174 screening dataset recorded in a controlled sound booth. I now hand over to Yash Karthik to discuss our project motivation."
+        "Presenter: GVS Keerthana. (~50s) Delving deeper into domain background, Parkinsonian dysarthria stems from impaired vocal cord adduction velocity "
+        "and subglottic pressure control. As illustrated in the clinical comparison diagram below, healthy phonation exhibits firm, symmetrical vocal fold closure. "
+        "In contrast, Parkinsonian patients suffer from vocal fold bowing and rigidity, creating an incomplete glottic gap through which turbulent air escapes. "
+        "This physical pathology translates directly into the three acoustic metrics shown on the right: Jitter, measuring cycle-to-cycle frequency variations (T1, T2, T3); "
+        "Shimmer, capturing amplitude variations (A1, A2, A3); and reduced Harmonics-to-Noise Ratio due to turbulent noise floor elevation. "
+        "In our research, we benchmark against canonical literature cohorts: the longitudinal UCI Parkinsons Telemonitoring dataset containing nearly six thousand phonations across forty-two early-stage patients, and the UCI cross-sectional screening dataset."
     )
 
     # =========================================================================
@@ -478,21 +361,20 @@ def build_presentation():
     set_slide_number(slide5, "5")
     add_slide_header(slide5, "Domain Background and Motivation", "Motivation: Remote Telemonitoring, Literature Gaps & ECE Dimension")
 
-    tb5 = slide5.shapes.add_textbox(Inches(0.45), Inches(1.30), Inches(9.10), Inches(5.40))
-    tf5 = tb5.text_frame
-    tf5.word_wrap = True
-    tf5.margin_left = tf5.margin_top = tf5.margin_right = tf5.margin_bottom = 0
+    # Top bullets
+    tb5_top = slide5.shapes.add_textbox(Inches(0.45), Inches(1.18), Inches(9.10), Inches(1.75))
+    tf5_top = tb5_top.text_frame
+    tf5_top.word_wrap = True
+    tf5_top.margin_left = tf5_top.margin_top = tf5_top.margin_right = tf5_top.margin_bottom = 0
 
     bullets_s5 = [
-        ("Infrequent In-Person Clinical Monitoring: ", "Routine neurological exams occur only every 3–6 months. Daily motor fluctuations, diurnal symptom cycles, and rapid deterioration between visits go completely unmonitored."),
-        ("Need for Low-Cost Remote Telemonitoring: ", "Autonomous at-home voice testing enables continuous symptom tracking without hospital travel, reducing clinical workload and patient physical fatigue."),
-        ("ECE & Embedded Engineering Dimension: ", "Bridges acoustic digital signal processing (glottal closure tracking, Praat algorithms, cepstral features) with low-power embedded computing (Raspberry Pi 4/5) for ambient in-home telehealth."),
-        ("Critical Literature Gap — The Subject-Leakage Flaw: ", "Numerous published voice AI studies randomly split recordings across train and test sets. Multiple recordings from the same individual appear in both splits, memorizing vocal tract anatomy and inflating accuracy (>93%)."),
-        ("Generalization Drop on Unseen Patients: ", "When evaluated with strict zero-leakage Subject-Wise GroupKFold, cross-sectional screening accuracy drops sharply to ~56% balanced accuracy, proving that static voice models fail on unseen speakers without baseline calibration."),
+        ("Infrequent In-Person Monitoring: ", "Hospital clinic visits occur only every 3–6 months. Daily motor fluctuations, medication wear-off, and rapid symptom deterioration between visits go completely unmonitored."),
+        ("ECE & Embedded Telehealth Dimension: ", "Bridges acoustic digital signal processing (glottal cycle tracking, Praat algorithms) with edge hardware (Raspberry Pi 4/5, USB condenser mic) for ambient remote telemonitoring."),
+        ("Critical Literature Gap (Subject-Leakage Flaw): ", "Many published voice AI papers randomly split recordings, placing the same speaker in both train and test sets (memorizing vocal anatomy; inflating accuracy >93%). Under strict subject-wise validation, static models drop toward chance (~56% balanced accuracy)."),
     ]
     for idx, (b_bold, b_text) in enumerate(bullets_s5):
-        p = tf5.paragraphs[0] if idx == 0 else tf5.add_paragraph()
-        p.space_after = Pt(14)
+        p = tf5_top.paragraphs[0] if idx == 0 else tf5_top.add_paragraph()
+        p.space_after = Pt(4)
         p.level = 0
         r_bullet = p.add_run()
         r_bullet.text = "• "
@@ -501,23 +383,28 @@ def build_presentation():
         r_bold = p.add_run()
         r_bold.text = b_bold
         r_bold.font.bold = True
-        r_bold.font.size = Pt(14)
+        r_bold.font.size = Pt(11.5)
         r_bold.font.color.rgb = DARK_GRAY
         r_norm = p.add_run()
         r_norm.text = b_text
-        r_norm.font.size = Pt(14)
+        r_norm.font.size = Pt(11.5)
         r_norm.font.color.rgb = DARK_GRAY
 
+    # Illustrative Graphic: Random Split Data Leakage Flaw vs Proposed Subject-Wise GroupKFold
+    img5_path = "assets/subject_leakage_concept.png"
+    if os.path.exists(img5_path):
+        slide5.shapes.add_picture(img5_path, Inches(0.45), Inches(3.00), width=Inches(9.10), height=Inches(3.75))
+
     slide5.notes_slide.notes_text_frame.text = (
-        "Presenter: K Yash Karthik. (~55s) Thank you, Keerthana. The clinical motivation for our work is the massive information gap between clinic visits. "
-        "A neurologist typically assesses a patient only two to four times a year. In between, day-to-day motor fluctuations and subtle progression occur completely unrecorded. "
-        "From an ECE perspective, this presents an exciting multidisciplinary challenge: combining acoustic digital signal processing and machine learning "
-        "with low-cost embedded hardware like the Raspberry Pi to enable contactless in-home monitoring. "
-        "Crucially, our literature review revealed a major flaw in published work: many studies report over 93% accuracy simply because they split recordings randomly. "
-        "Because each patient provides multiple phonations, the algorithm memorizes speaker vocal tract identity rather than Parkinson's pathology. "
-        "In our preliminary experiments, when we enforce strict subject-wise cross-validation with zero patient overlap, accuracy drops to around 56%. "
-        "Furthermore, existing work largely treats voice as a one-shot diagnostic tool rather than modeling longitudinal progression over time. "
-        "This brings us directly to our formal problem statement."
+        "Presenter: K Yash Karthik. (~55s) Thank you, Keerthana. The clinical motivation for our work is the infrequency of in-person clinic visits: "
+        "routine exams occur only every three to six months, leaving rapid motor fluctuations completely unmonitored. "
+        "From an ECE perspective, this bridges digital acoustic signal processing with low-power embedded computing on devices like the Raspberry Pi. "
+        "Crucially, our literature review revealed a major flaw in published voice AI papers, illustrated in the diagram below. "
+        "In Panel A, conventional random splits scatter multiple recordings of the same patient across both training and test sets. "
+        "The machine learning model easily memorizes the speaker's vocal tract geometry and fundamental frequency, yielding artificially inflated accuracies exceeding ninety-three percent. "
+        "In Panel B, we demonstrate our proposed 5-fold Subject-Wise GroupKFold protocol: test patients are completely held out from training. "
+        "When static screening models are evaluated with zero leakage on unseen speakers, performance drops sharply toward chance level, "
+        "proving that static voice models cannot generalize without longitudinal baseline calibration."
     )
 
     # =========================================================================
@@ -531,144 +418,68 @@ def build_presentation():
     set_slide_number(slide6, "6")
     add_slide_header(slide6, "Problem Statement", "Formal Mathematical Formulation, Methodological Gaps & System Architecture")
 
-    # Formal statement box
-    stmt_shape = slide6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), Inches(1.25), Inches(9.10), Inches(1.15))
-    stmt_shape.fill.solid()
-    stmt_shape.fill.fore_color.rgb = LIGHT_BG
-    stmt_shape.line.color.rgb = SRM_BLUE
-    stmt_shape.line.width = Pt(1.5)
-    tf_stmt = stmt_shape.text_frame
+    # Formal statement text box
+    tb_stmt = slide6.shapes.add_textbox(Inches(0.45), Inches(1.10), Inches(9.10), Inches(0.90))
+    tf_stmt = tb_stmt.text_frame
     tf_stmt.word_wrap = True
-    tf_stmt.margin_left = tf_stmt.margin_top = tf_stmt.margin_right = tf_stmt.margin_bottom = Inches(0.10)
+    tf_stmt.margin_left = tf_stmt.margin_top = tf_stmt.margin_right = tf_stmt.margin_bottom = 0
 
     p_s1 = tf_stmt.paragraphs[0]
     r_s1_b = p_s1.add_run()
-    r_s1_b.text = "Formal Problem Statement:\n"
+    r_s1_b.text = "Formal Problem Statement: "
     r_s1_b.font.bold = True
-    r_s1_b.font.size = Pt(13)
+    r_s1_b.font.size = Pt(12)
     r_s1_b.font.color.rgb = SRM_BLUE
     r_s1_t = p_s1.add_run()
-    r_s1_t.text = "Given an unseen patient's historical sustained phonations up to continuous time t (H_t = {(τ_j, x_j)}), accurately estimate current motor symptom severity (motor_UPDRS_t) and forecast future progression over horizon H (t + H, default H = 28 days), accompanied by distribution-free prediction uncertainty and local biomarker explainability."
-    r_s1_t.font.size = Pt(12)
+    r_s1_t.text = "Given an unseen patient's historical sustained phonations up to continuous time t (H_t = {(τ_j, x_j)}), accurately estimate current motor symptom severity (motor_UPDRS_t) and forecast future progression over horizon H (t + 28 days), accompanied by distribution-free prediction uncertainty and local biomarker explainability."
+    r_s1_t.font.size = Pt(11)
     r_s1_t.font.color.rgb = DARK_GRAY
 
-    # Gaps bullets
-    tb6_gaps = slide6.shapes.add_textbox(Inches(0.45), Inches(2.50), Inches(9.10), Inches(2.50))
+    # 4 Gaps text
+    tb6_gaps = slide6.shapes.add_textbox(Inches(0.45), Inches(2.05), Inches(9.10), Inches(0.95))
     tf6_gaps = tb6_gaps.text_frame
     tf6_gaps.word_wrap = True
     tf6_gaps.margin_left = tf6_gaps.margin_top = tf6_gaps.margin_right = tf6_gaps.margin_bottom = 0
 
     gaps = [
-        ("Static Models Ignore Time: ", "Conventional models evaluate single phonations in isolation, failing to model intra-subject baseline offsets and continuous rates of progression."),
-        ("Evaluation Data Leakage: ", "Naive random splits cause optimistic reporting; true clinical utility requires strict leave-subjects-out validation on unseen patients."),
-        ("Uncalibrated Black-Box Predictions: ", "Lack of distribution-free uncertainty intervals and transparent attributions prevents verification by clinical neurologists."),
-        ("Acoustic Hardware Domain Shift: ", "Microphone frequency response and ambient background noise alter perturbation metrics, confounding clinical predictions."),
+        ("1. Static Models Ignore Time: ", "Single phonations fail to model patient baseline offsets and progression rates.   "),
+        ("2. Random Split Leakage: ", "Naive splits cause optimistic reporting; true clinical utility requires leave-subjects-out CV. "),
+        ("3. Uncalibrated Black-Box: ", "Lack of distribution-free prediction intervals and transparent local SHAP attributions.   "),
+        ("4. Hardware Domain Shift: ", "Microphone response and ambient noise alter perturbation metrics, confounding predictions."),
     ]
+    p_g1 = tf6_gaps.paragraphs[0]
     for idx, (g_bold, g_text) in enumerate(gaps):
-        p = tf6_gaps.paragraphs[0] if idx == 0 else tf6_gaps.add_paragraph()
-        p.space_after = Pt(8)
-        p.level = 0
-        r_bullet = p.add_run()
+        if idx == 2:
+            p_g1 = tf6_gaps.add_paragraph()
+        r_bullet = p_g1.add_run()
         r_bullet.text = "• "
         r_bullet.font.bold = True
         r_bullet.font.color.rgb = SRM_RED
-        r_bold = p.add_run()
-        r_bold.text = g_bold
-        r_bold.font.bold = True
-        r_bold.font.size = Pt(13)
-        r_bold.font.color.rgb = DARK_GRAY
-        r_norm = p.add_run()
-        r_norm.text = g_text
-        r_norm.font.size = Pt(13)
-        r_norm.font.color.rgb = DARK_GRAY
+        r_b = p_g1.add_run()
+        r_b.text = g_bold
+        r_b.font.bold = True
+        r_b.font.size = Pt(10.5)
+        r_b.font.color.rgb = DARK_GRAY
+        r_t = p_g1.add_run()
+        r_t.text = g_text
+        r_t.font.size = Pt(10.5)
+        r_t.font.color.rgb = DARK_GRAY
 
-    # Visual Architecture: Input -> Model -> Output Diagram
-    ipo_y = Inches(5.25)
-    w_box = Inches(2.65)
-    h_box = Inches(1.40)
-
-    # Input Block
-    b_in = slide6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), ipo_y, w_box, h_box)
-    b_in.fill.solid()
-    b_in.fill.fore_color.rgb = LIGHT_BG
-    b_in.line.color.rgb = SRM_BLUE
-    b_in.line.width = Pt(1.5)
-    tf_in = b_in.text_frame
-    tf_in.word_wrap = True
-    p = tf_in.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    r = p.add_run()
-    r.text = "INPUTS\n"
-    r.font.bold = True
-    r.font.size = Pt(12)
-    r.font.color.rgb = SRM_BLUE
-    r2 = p.add_run()
-    r2.text = "• Historical /a/ Phonation Series\n• Observation timestamps (t_1..t_k)\n• 16 Acoustic Biomarkers\n• Patient Baseline Week Record"
-    r2.font.size = Pt(10)
-    r2.font.color.rgb = DARK_GRAY
-
-    # Arrow 1
-    a1 = slide6.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(3.20), ipo_y + Inches(0.55), Inches(0.40), Inches(0.35))
-    a1.fill.solid()
-    a1.fill.fore_color.rgb = SRM_BLUE
-    a1.line.color.rgb = SRM_BLUE
-
-    # Model Block
-    b_mod = slide6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(3.70), ipo_y, w_box, h_box)
-    b_mod.fill.solid()
-    b_mod.fill.fore_color.rgb = LIGHT_BG
-    b_mod.line.color.rgb = SRM_BLUE
-    b_mod.line.width = Pt(1.5)
-    tf_mod = b_mod.text_frame
-    tf_mod.word_wrap = True
-    p = tf_mod.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    r = p.add_run()
-    r.text = "PROCESSING & MODEL\n"
-    r.font.bold = True
-    r.font.size = Pt(12)
-    r.font.color.rgb = SRM_BLUE
-    r2 = p.add_run()
-    r2.text = "• Strictly Causal Feature Engine\n• Rolling 7d/14d & Online Slopes\n• Quantile LightGBM Ensemble\n• Subject-Grouped Conformal Calib."
-    r2.font.size = Pt(10)
-    r2.font.color.rgb = DARK_GRAY
-
-    # Arrow 2
-    a2 = slide6.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(6.45), ipo_y + Inches(0.55), Inches(0.40), Inches(0.35))
-    a2.fill.solid()
-    a2.fill.fore_color.rgb = SRM_BLUE
-    a2.line.color.rgb = SRM_BLUE
-
-    # Output Block
-    b_out = slide6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.95), ipo_y, Inches(2.60), h_box)
-    b_out.fill.solid()
-    b_out.fill.fore_color.rgb = LIGHT_BG
-    b_out.line.color.rgb = SRM_RED
-    b_out.line.width = Pt(1.5)
-    tf_out = b_out.text_frame
-    tf_out.word_wrap = True
-    p = tf_out.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    r = p.add_run()
-    r.text = "OUTPUTS\n"
-    r.font.bold = True
-    r.font.size = Pt(12)
-    r.font.color.rgb = SRM_RED
-    r2 = p.add_run()
-    r2.text = "1. Nowcast motor_UPDRS(t)\n2. 28-day Forecast (ΔUPDRS)\n3. 90% Conformal Interval [L, U]\n4. Local SHAP Biomarker Drivers"
-    r2.font.size = Pt(10)
-    r2.font.color.rgb = DARK_GRAY
+    # Illustrative Graphic: Longitudinal Patient Phonation Trajectory + 28d Forecast Conformal Cone + SHAP Waterfall
+    img6_path = "assets/longitudinal_progression_concept.png"
+    if os.path.exists(img6_path):
+        slide6.shapes.add_picture(img6_path, Inches(0.45), Inches(3.18), width=Inches(9.10), height=Inches(3.58))
 
     slide6.notes_slide.notes_text_frame.text = (
-        "Presenter: K Yash Karthik. (~50s) Our formal problem statement is defined as follows: given a series of sustained phonations from an unseen patient up to continuous observation time t, "
-        "we aim to estimate their current motor severity score, forecast the change in motor severity over a 28-day future horizon, and provide finite-sample calibrated uncertainty intervals and local SHAP explanations. "
-        "We systematically target four core gaps in the literature: first, static models fail to capture rates of progression; second, naive evaluation leaks subjects; "
-        "third, uncalibrated black-box models lack clinical confidence; and fourth, acoustic hardware shifts confound predictions. "
-        "As outlined in our architecture diagram, the framework takes historical phonations, applies strictly causal feature processing, "
-        "and delivers four concrete outputs: nowcast severity, 28-day forecast, 90% conformal intervals, and local SHAP drivers."
+        "Presenter: K Yash Karthik. (~50s) Our formal problem statement is defined as follows: given a series of historical sustained phonations from an unseen patient up to time t, "
+        "accurately estimate current motor UPDRS severity and forecast progression over a 28-day horizon, accompanied by distribution-free uncertainty intervals and local biomarker attributions. "
+        "We address four core gaps: static models that ignore temporal baseline trends; data leakage from random train-test splits; black-box predictions lacking clinical interpretability; "
+        "and acoustic distortion caused by commodity microphone hardware. As illustrated in the figure below, Panel A displays a patient's six-month monitoring trajectory. "
+        "We establish a baseline reference window during the first seven days, compute strictly causal online rate-of-change slopes and rolling averages, "
+        "and generate nowcasts alongside a 28-day forward forecast surrounded by a ninety-percent conformal prediction cone. "
+        "Panel B decomposes the prediction using Tree SHAP, showing the exact physiological vocal drivers behind the output."
     )
 
-    # =========================================================================
     # SLIDE 7: Objective
     # =========================================================================
     slide7 = prs.slides[6]
@@ -815,11 +626,11 @@ def build_presentation():
         r_bold = p.add_run()
         r_bold.text = h_bold
         r_bold.font.bold = True
-        r_bold.font.size = Pt(12)
+        r_bold.font.size = Pt(11.5)
         r_bold.font.color.rgb = DARK_GRAY
         r_norm = p.add_run()
         r_norm.text = h_text
-        r_norm.font.size = Pt(12)
+        r_norm.font.size = Pt(11.5)
         r_norm.font.color.rgb = DARK_GRAY
 
     add_footnote(slide8, "*To our knowledge, based on literature review of UCI Telemonitoring studies (2010–2025).")
@@ -903,6 +714,7 @@ def build_presentation():
     )
 
     # =========================================================================
+        # =========================================================================
     # SLIDE 10: Feasibility and Justification of the Title (Slide B: Feasibility)
     # =========================================================================
     slide10 = prs.slides[9]
@@ -913,36 +725,27 @@ def build_presentation():
     set_slide_number(slide10, "10")
     add_slide_header(slide10, "Feasibility and Justification of the Title", "Technical Feasibility, Risk Mitigation & Governance")
 
-    # Left Box: Feasibility Resources
-    box_w10 = Inches(4.45)
-    box_h10 = Inches(4.40)
-    top10 = Inches(1.25)
-
-    left_box = slide10.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), top10, box_w10, box_h10)
-    left_box.fill.solid()
-    left_box.fill.fore_color.rgb = LIGHT_BG
-    left_box.line.color.rgb = SRM_BLUE
-    left_box.line.width = Pt(2.0)
-    tf_l = left_box.text_frame
+    # Left Box: Feasibility & Risks
+    tb_l = slide10.shapes.add_textbox(Inches(0.45), Inches(1.15), Inches(4.65), Inches(4.50))
+    tf_l = tb_l.text_frame
     tf_l.word_wrap = True
-    tf_l.margin_left = tf_l.margin_top = tf_l.margin_right = tf_l.margin_bottom = Inches(0.12)
+    tf_l.margin_left = tf_l.margin_top = tf_l.margin_right = tf_l.margin_bottom = 0
 
     p = tf_l.paragraphs[0]
     r = p.add_run()
-    r.text = "Resources & Technical Feasibility\n"
+    r.text = "Resources & Technical Feasibility"
     r.font.bold = True
-    r.font.size = Pt(13)
+    r.font.size = Pt(12)
     r.font.color.rgb = SRM_BLUE
 
     feas_points = [
-        ("Public Benchmark Datasets: ", "UCI Telemonitoring (5,875 records, 42 subjects, 6-month trial) & UCI Parkinsons (195 records, 32 subjects) verified and cached locally."),
-        ("Software & Signal Processing Stack: ", "Python 3.12, Praat / Parselmouth (acoustic extraction), Scikit-Learn & LightGBM (machine learning), SHAP (explainability), Streamlit (interface), ONNX Runtime."),
-        ("Hardware & Edge Setup: ", "Commodity development PC + Raspberry Pi 4/5 single-board computer with class-compliant USB condenser microphone for edge deployment."),
-        ("Operational Preliminary Prototype: ", "End-to-end data pipeline, causal feature extraction, baseline comparisons, and web application components operational and tested."),
+        ("Public Benchmark Datasets: ", "UCI Telemonitoring (5,875 records, 42 subjects) & UCI Parkinsons (195 records, 32 subjects) cached locally."),
+        ("Software & Signal Stack: ", "Python 3.12, Praat / Parselmouth, Scikit-Learn, LightGBM, SHAP, Streamlit, ONNX Runtime."),
+        ("Operational Prototype: ", "End-to-end data pipeline, causal feature extraction, baseline comparisons, and web app operational."),
     ]
     for b_bold, b_text in feas_points:
         p = tf_l.add_paragraph()
-        p.space_before = Pt(6)
+        p.space_before = Pt(3)
         r_bullet = p.add_run()
         r_bullet.text = "• "
         r_bullet.font.bold = True
@@ -950,39 +753,30 @@ def build_presentation():
         r_b = p.add_run()
         r_b.text = b_bold
         r_b.font.bold = True
-        r_b.font.size = Pt(11)
+        r_b.font.size = Pt(10)
         r_b.font.color.rgb = DARK_GRAY
         r_t = p.add_run()
         r_t.text = b_text
-        r_t.font.size = Pt(10.5)
+        r_t.font.size = Pt(9.5)
         r_t.font.color.rgb = DARK_GRAY
 
-    # Right Box: Risks & Mitigations
-    right_box = slide10.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(5.10), top10, box_w10, box_h10)
-    right_box.fill.solid()
-    right_box.fill.fore_color.rgb = LIGHT_BG
-    right_box.line.color.rgb = SRM_RED
-    right_box.line.width = Pt(2.0)
-    tf_r = right_box.text_frame
-    tf_r.word_wrap = True
-    tf_r.margin_left = tf_r.margin_top = tf_r.margin_right = tf_r.margin_bottom = Inches(0.12)
-
-    p = tf_r.paragraphs[0]
-    r = p.add_run()
-    r.text = "Documented Technical Risks & Mitigations\n"
-    r.font.bold = True
-    r.font.size = Pt(13)
-    r.font.color.rgb = SRM_RED
+    # Documented Risks heading
+    p_risk = tf_l.add_paragraph()
+    p_risk.space_before = Pt(8)
+    r_r = p_risk.add_run()
+    r_r.text = "Documented Technical Risks & Mitigations"
+    r_r.font.bold = True
+    r_r.font.size = Pt(12)
+    r_r.font.color.rgb = SRM_RED
 
     risk_points = [
-        ("Interpolated UPDRS Labels: ", "Daily UPDRS in telemonitoring was linearly interpolated between 3-month clinic visits.\n-> Mitigation: Documented as explicit limitation; persistence treated as information ceiling, not deployable competitor."),
-        ("Acoustic Hardware & Microphone Shifts: ", "Microphone variations alter perturbation metrics.\n-> Mitigation: 70 dB intensity normalization, pre-inference SNR audits (>15 dB), and non-linear quantile harmonisation."),
-        ("Small Cohort Size (N = 42 Subjects): ", "Limited demographic diversity and high inter-subject variance.\n-> Mitigation: Strict 5-fold Subject-Wise GroupKFold, bootstrap confidence intervals, and conformal uncertainty bands."),
-        ("Non-Clinical Validation Status: ", "Academic research prototype, not validated in prospective clinical trials.\n-> Mitigation: Prominently stated academic disclaimer across all UI tabs, reports, and documentation."),
+        ("Interpolated UPDRS Labels: ", "Daily UPDRS was linearly interpolated. -> Mitigation: Documented limitation; persistence treated as ceiling, not competitor."),
+        ("Microphone & Domain Shift: ", "Hardware variations alter metrics. -> Mitigation: 70 dB intensity norm, SNR > 15 dB gate, non-linear harmonisation."),
+        ("Cohort Size (N = 42 Subjects): ", "High variance. -> Mitigation: 5-fold Subject-Wise GroupKFold, bootstrap CIs, conformal intervals."),
     ]
     for b_bold, b_text in risk_points:
-        p = tf_r.add_paragraph()
-        p.space_before = Pt(6)
+        p = tf_l.add_paragraph()
+        p.space_before = Pt(3)
         r_bullet = p.add_run()
         r_bullet.text = "• "
         r_bullet.font.bold = True
@@ -990,12 +784,17 @@ def build_presentation():
         r_b = p.add_run()
         r_b.text = b_bold
         r_b.font.bold = True
-        r_b.font.size = Pt(11)
+        r_b.font.size = Pt(10)
         r_b.font.color.rgb = DARK_GRAY
         r_t = p.add_run()
         r_t.text = b_text
-        r_t.font.size = Pt(10.5)
+        r_t.font.size = Pt(9.5)
         r_t.font.color.rgb = DARK_GRAY
+
+    # Right Box: Studio Render of Edge Hardware Setup (width = 4.35", height = 4.35")
+    img10_path = "assets/slide10_edge_hardware.jpg"
+    if os.path.exists(img10_path):
+        slide10.shapes.add_picture(img10_path, Inches(5.20), Inches(1.25), width=Inches(4.35), height=Inches(4.35))
 
     # Regulatory Disclaimer Box
     disc_shape = slide10.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.45), Inches(5.80), Inches(9.10), Inches(0.45))
@@ -1014,8 +813,9 @@ def build_presentation():
     slide10.notes_slide.notes_text_frame.text = (
         "Presenter: P Bala Pramod. (~60s) Finally, addressing feasibility and risk management: our project is fully supported by curated public data, "
         "an established open-source signal processing and machine learning stack in Python, and low-cost hardware including a Raspberry Pi and USB microphone. "
-        "A baseline prototype is already operational. We have also proactively identified and mitigated key technical risks: "
-        "first, addressing interpolated UPDRS labels by framing persistence as an information-advantaged ceiling rather than a competitor; "
+        "As shown in the hardware render on the right, our prototype setup connects a desktop USB condenser microphone to an embedded Raspberry Pi unit "
+        "running the local NeuroVox telehealth interface on a touch display, with automated SNR quality checks and secure cloud synchronization to the physician's tablet. "
+        "We have proactively identified and mitigated key technical risks: first, addressing interpolated UPDRS labels by framing persistence as an information-advantaged ceiling; "
         "second, counteracting microphone domain shift using 70 dB intensity normalization and quantile harmonisation; "
         "and third, handling small cohort size through strict subject-wise cross-validation and conformal uncertainty intervals. "
         "We conclude by reiterating that NeuroVox is an academic research prototype, not a medical device. Thank you. We welcome your questions.\n\n"
