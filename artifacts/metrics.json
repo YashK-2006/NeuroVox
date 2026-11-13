@@ -560,5 +560,30 @@
       "mae": 2.1404,
       "rmse": 2.4667
     }
-  ]
+  ],
+  "explainability": {
+    "stability": {
+      "mean_spearman_rho": 0.7728,
+      "std_spearman_rho": 0.0459,
+      "mean_kendall_tau": 0.6268,
+      "std_kendall_tau": 0.0422,
+      "n_fold_comparisons": 10
+    },
+    "top_5_base_biomarkers": {
+      "DFA": 1.7619921293857974,
+      "NHR": 1.2184470791412068,
+      "RPDE": 0.7512699635770357,
+      "Jitter(Abs)": 0.5182553209582891,
+      "HNR": 0.4724028198825728
+    },
+    "temporal_pattern_contributions": {
+      "Demographic Covariates (Age, Sex)": 4.828094215466191,
+      "Rolling Statistics (7d & 14d)": 3.6625603665810686,
+      "Cumulative Trend (OLS Slope so far)": 2.379929338556896,
+      "Study Elapsed Time (Days from baseline)": 0.48854040201146626,
+      "Baseline Delta (\u0394 from Week 1)": 0.40674741784284446,
+      "Lagged History (Lag-1 & Lag-2)": 0.07639581988334786,
+      "Raw Phonations (Current visit)": 0.055433158147535265
+    }
+  }
 }
