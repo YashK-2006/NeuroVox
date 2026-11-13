@@ -90,6 +90,9 @@ To benchmark machine learning ensembles against clinically established standards
    $$\hat{y}_{i,k}^{(\text{mean})} = \frac{1}{|\mathcal{D}_{\text{train}}|} \sum_{(j,l) \in \mathcal{D}_{\text{train}}} y_{j,l}$$
 2. **Persistence Baseline (Last Known UPDRS):**
    $$\hat{y}_{i,k}^{(\text{persist})} = \begin{cases} y_{i, k-1}, & \text{if } k > 1 \\ \bar{y}_{\text{train}}, & \text{if } k = 1 \end{cases}$$
+   > [!IMPORTANT]
+   > **Methodological Framing: Persistence as an Information-Advantaged Ceiling, Not a Competitor**  
+   > In clinical practice, persistence represents an *information-advantaged upper performance bound (ceiling)* rather than a deployable telemonitoring model. It assumes continuous access to recent in-person physical motor assessments by a neurologist. However, the core clinical goal of voice telemonitoring is to assess motor impairment *without* requiring the patient to visit a clinic. When evaluating on a newly diagnosed patient without prior physical UPDRS exams, the model must predict strictly from acoustic features.
 3. **Subject Linear Extrapolation:**
    Extrapolates the patient's individual linear trend computed from visits prior to $k$:
    $$\hat{y}_{i,k}^{(\text{extrap})} = \hat{\alpha}_{i, 1:k-1} + \hat{\beta}_{i, 1:k-1} t_{i,k}$$
@@ -102,16 +105,61 @@ To benchmark machine learning ensembles against clinically established standards
 
 ---
 
-## 6. Uncertainty Quantification: Quantile Gradient Boosting
+## 6. Personalised Progression Setup ($\Delta \text{motor\_UPDRS}$)
 
-Point predictions are augmented with $90\%$ prediction intervals $[q_{0.05}, q_{0.95}]$ using Quantile Gradient Boosted Trees trained with the pinball (asymmetric Laplace) loss function:
-$$\mathcal{L}_\alpha(y, \hat{y}) = \max(\alpha (y - \hat{y}), (1 - \alpha)(\hat{y} - y))$$
-Empirical coverage is verified as the fraction of test instances satisfying:
-$$\text{Coverage}_{90} = \frac{1}{M} \sum_{j=1}^M \mathbb{I}(q_{0.05}(x_j) \le y_j \le q_{0.95}(x_j))$$
+To eliminate inter-individual baseline severity offsets and focus directly on relative longitudinal deterioration, we define the **Personalised Progression** objective:
+$$\Delta y_{i,k}^{(\text{prog})} = y_{i,k} - y_{i,\text{base}}$$
+where $y_{i,\text{base}}$ is the subject's mean `motor_UPDRS` established during their initial week of monitoring ($t_{i,j} \le t_{i,1} + 7.0$).
+
+### 6.1 Feature Representations
+Predictive inputs are restricted to intra-subject relative changes and temporal rate metrics:
+1. **Biomarker Baseline Deviations ($\Delta \mathbf{x}_{i,k}^{(\text{base})}$):** Difference between current voice biomarkers and the subject's initial week baseline average (16 features).
+2. **Cumulative Biomarker Slopes ($\boldsymbol{\beta}_{i,k}^{(\text{sofar})}$):** Historical ordinary least squares slope of each biomarker up to time $t_{i,k}$ (16 features).
+3. **Elapsed Duration ($\Delta t_{i,k}^{(\text{base})}$):** Elapsed days since the subject's baseline week ($t_{i,k} - t_{i,\text{base}}$) (1 feature).
+
+### 6.2 Baseline Competitors
+- **Zero-Change Baseline:** Assumes motor impairment remains constant at the subject's baseline state: $\Delta \hat{y}_{i,k} = 0.0$.
+- **Per-Subject Linear Trend:** Fits an OLS trend to the patient's prior baseline-relative observations: $\Delta \hat{y}_{i,k} = \hat{\beta}_i \cdot \Delta t_{i,k}^{(\text{base})}$.
+- **Machine Learning Ensembles:** Ridge Regression, Random Forest, and LightGBM evaluated via 5-fold Subject-Wise GroupKFold.
 
 ---
 
-## 7. Explainability & Cross-Fold Stability Analysis
+## 7. Feature Ablation: Voice Trajectory vs. Elapsed Time
+
+To rigorously evaluate whether vocal biomarkers provide actionable progression signal beyond the simple passage of time, we perform a three-way feature ablation on the personalised progression objective:
+1. **Time-Only:** $\Delta t_{i,k}^{(\text{base})}$ alone (1 feature).
+2. **Voice-Only:** Baseline deviations $\Delta \mathbf{x}_{i,k}^{(\text{base})}$ and cumulative slopes $\boldsymbol{\beta}_{i,k}^{(\text{sofar})}$ (32 features).
+3. **Voice + Time:** Full composite feature space (33 features).
+
+---
+
+## 8. Uncertainty Quantification: Subject-Grouped Conformal Prediction
+
+Standard quantile gradient boosting assumes independent and identically distributed (i.i.d.) test instances. In clinical cohorts, strong inter-subject covariate shift causes standard quantile trees to underperform (achieving only $44.3\%$ empirical coverage on held-out subjects against a nominal $90\%$ target).
+
+To solve this, we implement **Subject-Grouped Conformal Prediction**:
+
+### 8.1 Grouped Calibration Split
+In each outer cross-validation fold $m$, the training subjects $\mathcal{S}_{\text{train}}$ are partitioned into:
+- Model Fitting Set: $\mathcal{S}_{\text{fit}}$ ($80\%$ of training subjects).
+- Calibration Set: $\mathcal{S}_{\text{calib}}$ ($20\%$ of training subjects).
+
+### 8.2 Non-Conformity Scoring & Finite-Sample Correction
+A point predictor $\hat{f}$ is fit on all recordings from subjects in $\mathcal{S}_{\text{fit}}$. Absolute non-conformity residuals are computed across all $n_{\text{calib}}$ recordings belonging to the held-out calibration subjects:
+$$R_j = |y_j - \hat{f}(\mathbf{x}_j)|, \quad \forall j \in \mathcal{S}_{\text{calib}}$$
+
+For nominal confidence level $1 - \alpha = 0.90$, the conformal margin $q_{1-\alpha}$ is defined as the finite-sample adjusted empirical quantile:
+$$p = \min\left(1.0, \frac{\lceil (n_{\text{calib}} + 1)(1 - \alpha) \rceil}{n_{\text{calib}}}\right)$$
+$$q_{1-\alpha} = \text{Quantile}(\{ R_j \}_{j=1}^{n_{\text{calib}}}, p)$$
+
+### 8.3 Guaranteed Symmetric Prediction Interval
+For any test phonation $\mathbf{x}_{\text{test}}$ from an unseen test subject $\mathcal{S}_{\text{test}}$, the calibrated prediction interval is:
+$$\mathcal{C}(\mathbf{x}_{\text{test}}) = \left[ \hat{f}(\mathbf{x}_{\text{test}}) - q_{1-\alpha}, \; \hat{f}(\mathbf{x}_{\text{test}}) + q_{1-\alpha} \right]$$
+This guarantees valid empirical coverage on held-out subjects without distribution assumptions.
+
+---
+
+## 9. Explainability & Cross-Fold Stability Analysis
 
 ### 7.1 TreeExplainer Attribution
 Local feature attributions are computed via Tree SHAP, satisfying local accuracy, missingness, and consistency:
@@ -128,3 +176,4 @@ To isolate clinical insights, SHAP values are aggregated:
 Stability of feature importance rankings across cross-validation folds is quantified using pairwise Spearman rank correlation $\rho_s$ and Kendall rank correlation $\tau$:
 $$\bar{\rho}_s = \frac{2}{K(K-1)} \sum_{a < b} \rho(\mathbf{r}_a, \mathbf{r}_b)$$
 where $\mathbf{r}_m$ is the feature rank vector generated on fold $m$.
+

@@ -31,7 +31,7 @@
 * **License:** Creative Commons Attribution 4.0 International (CC BY 4.0).
 * **Format:** Tabular CSV, 195 records $\times$ 24 fields.
 * **Cohort Demographics:**
-  - $N = 32$ subjects (24 Parkinson's Disease, 8 Healthy Controls).
+  - $N = 32$ unique parsed subjects (24 Parkinson's Disease, 8 Healthy Controls). Note: Although the abstract of Little et al. (2007) and the UCI catalog page cite "31 people, 23 with Parkinson's", the raw dataset file `parkinsons.data` contains 32 distinct subject ID tokens (`S01`–`S50`). This represents an off-by-one documentation typo in the original text; all 32 subjects are preserved and grouped cleanly.
   - 195 sustained `/a/` vowel recordings (approx. 6–7 phonations per subject).
 * **Measurements:** 22 vocal acoustic features including MDVP jitter, shimmer, pitch range, harmonicity, RPDE, DFA, and pitch period entropy (PPE).
 
@@ -81,3 +81,4 @@
 > [!CAUTION]
 > **Academic Prototype Notice**  
 > This dataset card and associated software models are strictly developed for academic research and educational exploration. They have not been cleared by regulatory bodies (e.g., FDA, CE-IVD) and must NOT be used as a medical diagnostic device or clinical decision support system.
+

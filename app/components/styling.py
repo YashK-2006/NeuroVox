@@ -115,23 +115,30 @@ def render_stat_cards(metrics_data: dict):
     """Render real statistics dynamically loaded from metrics.json."""
     c1, c2, c3, c4 = st.columns(4)
 
-    # Progression model R2 or MAE
+    # Progression model Nowcast MAE
     prog_stats = metrics_data.get("subject_wise_cv", {}).get("LightGBM", {})
     prog_mae = prog_stats.get("mae_mean", 7.22)
     
-    # Coverage
-    coverage = metrics_data.get("uncertainty", {}).get("empirical_coverage", 0.443)
-    
-    # N subjects
-    n_subj = metrics_data.get("metadata", {}).get("n_subjects", 42)
+    # Personalised Progression MAE (deviation from baseline)
+    pers_stats = metrics_data.get("personalised_progression", {}).get("benchmark", {}).get("LightGBM", {})
+    pers_mae = pers_stats.get("mae", 2.81)
+
+    # Conformal Coverage (Subject-Grouped, nominal 90%)
+    conformal_data = metrics_data.get("subject_grouped_conformal_prediction", {})
+    if conformal_data and "overall_empirical_coverage" in conformal_data:
+        coverage = conformal_data["overall_empirical_coverage"]
+        coverage_label = "Conformal Coverage (90% CI)"
+    else:
+        coverage = metrics_data.get("uncertainty", {}).get("empirical_coverage", 0.443)
+        coverage_label = "Uncertainty Coverage (90% CI)"
     
     # Screening balanced acc
     scr_acc = metrics_data.get("track_b_screening", {}).get("metrics_at_optimal_threshold", {}).get("balanced_accuracy", 0.561)
 
     cards = [
-        (f"{prog_mae:.2f}", "Progression MAE (motor_UPDRS)"),
-        (f"{coverage*100:.1f}%", "Uncertainty Coverage (90% CI)"),
-        (f"{n_subj}", "Longitudinal Cohort Patients"),
+        (f"{prog_mae:.2f}", "Nowcast MAE (motor_UPDRS)"),
+        (f"{pers_mae:.2f}", "Personalised MAE (Δ from Base)"),
+        (f"{coverage*100:.1f}%", coverage_label),
         (f"{scr_acc*100:.1f}%", "Screening Bal. Accuracy (CV)"),
     ]
 
@@ -144,3 +151,4 @@ def render_stat_cards(metrics_data: dict):
             </div>
             """, unsafe_allow_html=True)
     st.write("")
+

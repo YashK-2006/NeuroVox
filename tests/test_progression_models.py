@@ -68,15 +68,32 @@ def test_quantile_progression_ensemble(sample_data):
     """Verify QuantileProgressionEnsemble produces calibrated interval bounds."""
     X = sample_data[["age", "PPE", "HNR", "RPDE"]].values
     y = sample_data["motor_UPDRS"].values
+    groups = sample_data["subject#"].values
 
     qe = QuantileProgressionEnsemble(base_params={"n_estimators": 20, "max_depth": 3}, random_state=42)
-    qe.fit(X, y)
+    qe.fit(X, y, groups=groups)
     point, lower, upper = qe.predict_intervals(X)
 
     assert len(point) == len(y)
     assert (lower <= upper).all(), "Lower quantile bound must not exceed upper quantile bound"
     coverage = compute_interval_coverage(y, lower, upper)
     assert coverage > 0.0, "Coverage should be positive"
+
+
+def test_subject_grouped_conformal_predictor(sample_data):
+    """Verify SubjectGroupedConformalPredictor fits with calibration and returns valid margins."""
+    from src.models.progression import SubjectGroupedConformalPredictor
+    X = sample_data[["age", "PPE", "HNR", "RPDE"]].values
+    y = sample_data["motor_UPDRS"].values
+    groups = sample_data["subject#"].values
+
+    cp = SubjectGroupedConformalPredictor(base_params={"n_estimators": 15, "max_depth": 3}, alpha=0.10, random_state=42)
+    cp.fit_with_grouped_calibration(X, y, groups, calib_fraction=0.5)
+    assert cp.conformal_margin_ > 0.0, "Conformal margin must be positive"
+
+    point, lower, upper = cp.predict_intervals(X)
+    assert len(point) == len(y)
+    assert np.allclose(upper - lower, 2 * cp.conformal_margin_)
 
 
 def test_artifacts_existence():
@@ -100,3 +117,4 @@ def test_artifacts_existence():
 
     loaded_model = joblib.load(model_path)
     assert hasattr(loaded_model, "predict_intervals")
+

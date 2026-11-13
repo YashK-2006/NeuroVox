@@ -49,6 +49,19 @@
   - Splitting rows randomly leaks subject vocal tract geometry, baseline pitch, and recording acoustics between train and test sets, inflating accuracy.
   - All CV and train/test splits MUST group by `subject_id`.
 
+### 2.1 Resolution of Subject Count: 31 Documented vs. 32 Actual Parsed Subjects
+> [!NOTE]
+> **Documentation Erratum in UCI ML Repository Description:**  
+> The original UCI repository summary and Little et al. (2007) paper abstract state:
+> *"The dataset consists of a range of biomedical voice measurements from 31 people, 23 with Parkinson's disease (PD)."*  
+>
+> However, an exact parse of the raw `name` column in `parkinsons.data` (`phon_R01_S<XX>_<Y>`) reveals exactly **32 distinct subject ID tokens**:
+> - **8 Healthy Control Subjects (`status = 0`):** `S07`, `S10`, `S13`, `S17`, `S42`, `S43`, `S49`, `S50` (6 recordings each = 48 recordings).
+> - **24 Parkinson's Disease Subjects (`status = 1`):** `S01`, `S02`, `S04`, `S05`, `S06`, `S08`, `S16`, `S18`, `S19`, `S20`, `S21`, `S22`, `S24`, `S25`, `S26`, `S27`, `S31`, `S32`, `S33`, `S34`, `S35`, `S37`, `S39`, `S44` (21 subjects $\times$ 6 recordings + 3 subjects `S21`, `S27`, `S35` $\times$ 7 recordings = 147 recordings).
+> - **Total:** $48 + 147 = 195$ recordings across 32 distinct physical individuals.
+>
+> This discrepancy is a classic off-by-one documentation erratum by the original data depositors (recording 23 PD subjects instead of 24 in the descriptive prose). The regex extraction function `re.search(r"S\d+", name)` correctly identifies all 32 distinct subject tokens, and all 32 are preserved in `data/raw/parkinsons_uci.csv` to ensure strictly independent subject groups during cross-validation.
+
 ---
 
 ## 3. External Figshare Audio Dataset (PD_AH.zip / HC_AH.zip)
@@ -67,3 +80,4 @@
 | `data/raw/telemonitoring.csv` | 5,875 | 22 | 42 | `ec38d56971ce994e` | Verified |
 | `data/raw/parkinsons_uci.csv` | 195 | 25 | 32 | `f2cf4d5dc1c518ca` | Verified |
 | `data/raw/manifest.json` | - | - | - | Generated | Verified |
+

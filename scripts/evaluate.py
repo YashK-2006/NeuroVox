@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Evaluation and summary reporting script for NeuroVox.
+"""Evaluation and summary reporting script for NeuroVox (v2.1).
 
 Reads artifacts/metrics.json and formats the comprehensive results report
-for both Track A (Progression) and Track B (Screening).
+for Track A (Progression, Conformal Prediction, Personalized Setup, Ablation)
+and Track B (Screening & Domain Shift).
 """
 import json
 from pathlib import Path
@@ -29,20 +30,20 @@ def generate_evaluation_report():
     with open(metrics_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    print("\n" + "=" * 90)
-    print("NEUROVOX SYSTEM COMPREHENSIVE BENCHMARK REPORT")
-    print("=" * 90)
+    print("\n" + "=" * 92)
+    print("NEUROVOX SYSTEM COMPREHENSIVE BENCHMARK REPORT (v2.1)")
+    print("=" * 92)
     meta = data.get("metadata", {})
-    print(f"Project:     {meta.get('project', 'NeuroVox')} (v{meta.get('version', '2.0.0')})")
+    print(f"Project:     {meta.get('project', 'NeuroVox')} (v{meta.get('version', '2.1.0')})")
     print(f"Timestamp:   {meta.get('timestamp', 'N/A')}")
     print(f"Seed:        {meta.get('random_seed', 42)}")
     print(f"Disclaimer:  {meta.get('disclaimer', 'Academic prototype only')}")
-    print("-" * 90)
+    print("-" * 92)
 
     # 1. Track A: Subject-Wise CV (Nowcast motor_UPDRS)
-    print("\n[TRACK A: SUBJECT-WISE 5-FOLD CROSS-VALIDATION (Target: Nowcast motor_UPDRS)]")
+    print("\n[TRACK A: SUBJECT-WISE 5-FOLD CROSS-VALIDATION (Target T1: Nowcast motor_UPDRS)]")
     print(f"{'Model / Baseline':<28} | {'MAE (Mean±SD)':<16} | {'RMSE (Mean±SD)':<16} | {'R²':<8} | {'Spearman ρ':<10}")
-    print("-" * 90)
+    print("-" * 92)
     for model_name, s in data.get("subject_wise_cv", {}).items():
         if model_name == "Quantile_Uncertainty":
             continue
@@ -52,52 +53,66 @@ def generate_evaluation_report():
         rho_str = f"{s.get('spearman_rho_mean', 0):.3f}"
         print(f"{model_name:<28} | {mae_str:<16} | {rmse_str:<16} | {r2_str:<8} | {rho_str:<10}")
 
-    uncert = data.get("uncertainty", {})
-    print("-" * 90)
-    print(f"Quantile Uncertainty (90% Interval): Empirical Coverage = {uncert.get('empirical_coverage', 0)*100:.1f}%, Mean Width = {uncert.get('mean_interval_width', 0):.2f} pts")
+    # 2. Subject-Grouped Conformal Prediction
+    cp = data.get("subject_grouped_conformal_prediction", {})
+    print("-" * 92)
+    print(f"Subject-Grouped Conformal Prediction (Nominal 90% Confidence):")
+    print(f"  Overall Empirical Coverage: {cp.get('overall_empirical_coverage', 0)*100:.1f}% | Fold Mean: {cp.get('mean_fold_coverage', 0)*100:.1f}% ± {cp.get('std_fold_coverage', 0)*100:.1f}%")
+    print("  Per-Fold Coverage:")
+    for f_info in cp.get("per_fold", []):
+        print(f"    Fold {f_info['fold']}: Coverage = {f_info['empirical_coverage']*100:.1f}%, Conformal Margin = ±{f_info['conformal_margin']} pts (Test Subjs = {f_info['test_subjects_count']})")
 
-    # 2. Track A: Temporal Forward-Chaining
-    print("\n[TRACK A: TEMPORAL FORWARD-CHAINING (Train: days <= 90 on 80% subjs, Test: days > 90 on 20% subjs)]")
-    print(f"{'Model / Baseline':<28} | {'MAE':<10} | {'RMSE':<10} | {'R²':<10} | {'Spearman ρ':<10}")
-    print("-" * 90)
-    for m_name, s in data.get("temporal_forward_chaining", {}).items():
-        print(f"{m_name:<28} | {s.get('mae', 0):<10.3f} | {s.get('rmse', 0):<10.3f} | {s.get('r2', 0):<10.3f} | {s.get('spearman_rho', 0):<10.3f}")
+    # 3. Personalised Progression Setup
+    pers = data.get("personalised_progression", {})
+    print("\n[TRACK A: PERSONALISED PROGRESSION SETUP (Target: Δ motor_UPDRS from baseline week)]")
+    print(f"Target Distribution: Mean = {pers.get('target_mean', 0):.3f}, SD = {pers.get('target_std', 0):.3f} points")
+    print(f"{'Model / Baseline':<28} | {'MAE':<8} | {'RMSE':<8} | {'R²':<8} | {'Spearman ρ':<10} | {'95% CI (MAE)':<14}")
+    print("-" * 92)
+    for b_name, s in pers.get("benchmark", {}).items():
+        ci_str = f"[{s.get('bootstrap_ci_95_mae', [0,0])[0]:.2f}, {s.get('bootstrap_ci_95_mae', [0,0])[1]:.2f}]"
+        print(f"{b_name:<28} | {s.get('mae', 0):<8.3f} | {s.get('rmse', 0):<8.3f} | {s.get('r2', 0):<8.3f} | {s.get('spearman_rho', 0):<10.3f} | {ci_str:<14}")
 
-    # 3. Track A: Feature Ablation
-    print("\n[TRACK A: FEATURE SET ABLATION]")
-    print(f"{'Feature Configuration':<36} | {'N Feats':<8} | {'MAE':<10} | {'RMSE':<10} | {'Spearman ρ':<10}")
-    print("-" * 90)
-    for cfg_name, s in data.get("feature_ablation", {}).items():
-        print(f"{cfg_name:<36} | {s.get('n_features', 0):<8} | {s.get('mae', 0):<10.3f} | {s.get('rmse', 0):<10.3f} | {s.get('spearman_rho', 0):<10.3f}")
+    # 4. Time vs Voice Ablation
+    print("\n[TRACK A: ABLATION - TIME-ONLY VS VOICE-TRAJECTORY FEATURES]")
+    abl = pers.get("ablation_voice_vs_time", {})
+    for cfg_name, s in abl.items():
+        if cfg_name == "finding":
+            continue
+        print(f"  {cfg_name:<50}: MAE = {s.get('mae', 0):.3f}, RMSE = {s.get('rmse', 0):.3f}, Spearman ρ = {s.get('spearman_rho', 0):.3f}")
+    print(f"  >> Finding: {abl.get('finding', '')}")
 
-    # 4. Track A: T2 28-day Forecast
-    t2 = data.get("t2_forecast_28d", {})
+    # 5. Track A: T2 28-Day Forecast
+    t2 = data.get("t2_28d_forecast_comprehensive", {})
     print("\n[TRACK A: TARGET T2 - 28-DAY MOTOR PROGRESSION CHANGE FORECAST (Δ motor_UPDRS)]")
-    print(f"Target Distribution: Mean = {t2.get('target_mean', 0):.3f}, SD = {t2.get('target_std', 0):.3f} points")
-    print(f"Mean Baseline:       MAE = {t2.get('mean_baseline', {}).get('mae', 0):.3f}, RMSE = {t2.get('mean_baseline', {}).get('rmse', 0):.3f}")
-    print(f"LightGBM Forecast:   MAE = {t2.get('lightgbm_forecast', {}).get('mae', 0):.3f}, RMSE = {t2.get('lightgbm_forecast', {}).get('rmse', 0):.3f}, Spearman ρ = {t2.get('lightgbm_forecast', {}).get('spearman_rho', 0):.3f}")
+    print(f"Target Distribution: Mean = {t2.get('target_mean', 0):.3f}, SD = {t2.get('target_std', 0):.3f} points (N={t2.get('n_samples', 0)})")
+    print("Subject-Wise CV:")
+    for m_name, s in t2.get("subject_wise_cv", {}).items():
+        print(f"  {m_name:<20}: MAE = {s.get('mae_mean', 0):.3f} ± {s.get('mae_std', 0):.3f}, Spearman ρ = {s.get('spearman_rho_mean', 0):.3f}")
+    print("Temporal CV (Train <= 90d, Test > 90d):")
+    for m_name, s in t2.get("temporal_cv", {}).items():
+        print(f"  {m_name:<20}: MAE = {s.get('mae', 0):.3f}, Spearman ρ = {s.get('spearman_rho', 0):.3f}")
 
-    # 5. Track B: Screening Classifier
+    # 6. Track A: T3 Progression Velocity Classification
+    t3 = data.get("t3_progression_classification", {})
+    print("\n[TRACK A: TARGET T3 - PROGRESSION VELOCITY CLASSIFICATION (Rapid vs Slow Progressors)]")
+    print(f"Subject-Wise CV (Positive Class Prevalence = {t3.get('positive_class_ratio', 0)*100:.1f}%):")
+    for m_name, s in t3.get("subject_wise_cv", {}).items():
+        print(f"  {m_name:<22}: AUROC = {s.get('auroc', 0):.4f}, PR-AUC = {s.get('pr_auc', 0):.4f}, Bal. Acc = {s.get('balanced_accuracy', 0)*100:.1f}%, Sens = {s.get('sensitivity', 0)*100:.1f}%, Spec = {s.get('specificity', 0)*100:.1f}%")
+    print(f"Temporal CV: Random Forest AUROC = {t3.get('temporal_cv', {}).get('Random_Forest', {}).get('auroc', 0):.4f}")
+
+    # 7. Track B: Screening Classifier
     scr = data.get("track_b_screening", {})
     opt_m = scr.get("metrics_at_optimal_threshold", {})
-    def_m = scr.get("metrics_at_default_threshold", {})
-    print("\n[TRACK B: VOICE SCREENING CLASSIFIER (UCI 174, 32 Subjects, Subject-Wise CV)]")
-    print(f"Optimal Decision Threshold: {scr.get('optimal_threshold', 0.50):.2f}")
+    print("\n[TRACK B: VOICE SCREENING CLASSIFIER (UCI 174, Subject-Wise CV)]")
+    print(f"Parsed Subject Tokens:       {scr.get('n_subjects', 32)} unique subjects (Documentation note: 31 subjects cited in paper)")
+    print(f"Optimal Decision Threshold:  {scr.get('optimal_threshold', 0.50):.2f}")
     print(f"Metrics (Optimal Threshold): AUROC = {opt_m.get('auroc', 0):.4f}, PR-AUC = {opt_m.get('pr_auc', 0):.4f}, Bal. Acc = {opt_m.get('balanced_accuracy', 0)*100:.1f}%, Sens = {opt_m.get('sensitivity', 0)*100:.1f}%, Spec = {opt_m.get('specificity', 0)*100:.1f}%")
-    print(f"Metrics (Default 0.50 Thresh): AUROC = {def_m.get('auroc', 0):.4f}, PR-AUC = {def_m.get('pr_auc', 0):.4f}, Bal. Acc = {def_m.get('balanced_accuracy', 0)*100:.1f}%, Sens = {def_m.get('sensitivity', 0)*100:.1f}%, Spec = {def_m.get('specificity', 0)*100:.1f}%")
-    print(f"Calibration Brier Score:      Raw = {scr.get('brier_score_raw', 0):.4f} -> Calibrated = {scr.get('brier_score_calibrated', 0):.4f}")
+    print(f"Calibration Brier Score:     Raw = {scr.get('brier_score_raw', 0):.4f} -> Calibrated = {scr.get('brier_score_calibrated', 0):.4f}")
 
-    # 6. Data Source Confounding
+    # 8. Data Source Confounding
     ds = scr.get("domain_shift", {}).get("data_source_leakage_experiment", {})
-    print(f"Data-Source Leakage Acc:      {ds.get('source_classification_accuracy', 0)*100:.2f}% (Chance level = 50.0%)")
-
-    # 7. Explainability Stability
-    exp = data.get("explainability", {})
-    stab = exp.get("stability", {})
-    print("\n[EXPLAINABILITY & STABILITY]")
-    print(f"SHAP Cross-Fold Stability:   Mean Spearman ρ = {stab.get('mean_spearman_rho', 0):.3f} ± {stab.get('std_spearman_rho', 0):.3f}")
-    print(f"Top 5 Biomarkers:            {list(exp.get('top_5_base_biomarkers', {}).keys())}")
-    print("=" * 90 + "\n")
+    print(f"Data-Source Confounding Acc: {ds.get('source_classification_accuracy', 0)*100:.2f}% (Chance level = 50.0%)")
+    print("=" * 92 + "\n")
     return 0
 
 

@@ -1,4 +1,4 @@
-"""Progression modeling pipelines and nested cross-validation (Track A)."""
+"""Progression modeling pipelines, nested cross-validation, and subject-grouped conformal prediction (Track A)."""
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import joblib
@@ -14,7 +14,6 @@ from src.utils.logging import get_logger
 
 logger = get_logger("models.progression")
 
-# Suppress Optuna logging verbosity
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
@@ -63,54 +62,81 @@ def build_lightgbm_pipeline(
     ])
 
 
-def tune_lightgbm_optuna(
-    X: np.ndarray,
-    y: np.ndarray,
-    groups: np.ndarray,
-    n_trials: int = 25,
-    random_state: int = 42
-) -> Dict[str, Any]:
-    """Tune LightGBM hyperparameters with Optuna using subject-grouped internal CV."""
-    from sklearn.model_selection import GroupKFold
-    from sklearn.metrics import mean_absolute_error
+class SubjectGroupedConformalPredictor:
+    """Subject-Grouped Split Conformal Prediction for distribution-free prediction intervals.
 
-    gkf = GroupKFold(n_splits=3)
+    Guarantees valid finite-sample marginal coverage across held-out subjects by calibrating
+    on a completely held-out calibration group of subjects.
+    """
+    def __init__(self, base_params: Optional[Dict[str, Any]] = None, alpha: float = 0.10, random_state: int = 42):
+        self.params = base_params.copy() if base_params else {}
+        self.alpha = alpha
+        self.random_state = random_state
+        self.scaler = StandardScaler()
+        self.model = lgb.LGBMRegressor(
+            random_state=random_state,
+            verbose=-1,
+            n_jobs=-1,
+            **self.params
+        )
+        self.conformal_margin_ = 0.0
 
-    def objective(trial: optuna.Trial) -> float:
-        params = {
-            "n_estimators": trial.suggest_int("n_estimators", 50, 200, step=25),
-            "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.15, log=True),
-            "num_leaves": trial.suggest_int("num_leaves", 15, 63),
-            "max_depth": trial.suggest_int("max_depth", 3, 10),
-            "subsample": trial.suggest_float("subsample", 0.6, 1.0),
-            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
-            "random_state": random_state,
-            "verbose": -1,
-            "n_jobs": -1
-        }
+    def fit_with_grouped_calibration(
+        self,
+        X_train: np.ndarray,
+        y_train: np.ndarray,
+        groups_train: np.ndarray,
+        calib_fraction: float = 0.25
+    ):
+        """Fit model on proper train subjects and calibrate margin on held-out calibration subjects."""
+        unique_subjs = np.unique(groups_train)
+        rng = np.random.default_rng(self.random_state)
+        shuffled = rng.permutation(unique_subjs)
+        n_subjs = len(unique_subjs)
 
-        fold_maes = []
-        for train_idx, val_idx in gkf.split(X, y, groups=groups):
-            X_tr, y_tr = X[train_idx], y[train_idx]
-            X_va, y_val = X[val_idx], y[val_idx]
+        if n_subjs <= 1:
+            proper_subjs = set(unique_subjs)
+            calib_subjs = set(unique_subjs)
+        else:
+            # Ensure at least 1 subject in proper and at least 1 in calibration
+            n_calib = max(1, min(n_subjs - 1, int(round(n_subjs * calib_fraction))))
+            calib_subjs = set(shuffled[:n_calib])
+            proper_subjs = set(shuffled[n_calib:])
 
-            scaler = StandardScaler()
-            X_tr_s = scaler.fit_transform(X_tr)
-            X_va_s = scaler.transform(X_va)
+        proper_mask = np.array([g in proper_subjs for g in groups_train])
+        calib_mask = np.array([g in calib_subjs for g in groups_train])
 
-            model = lgb.LGBMRegressor(**params)
-            model.fit(X_tr_s, y_tr)
-            preds = model.predict(X_va_s)
-            fold_maes.append(mean_absolute_error(y_val, preds))
+        X_prop = X_train[proper_mask]
+        y_prop = y_train[proper_mask]
+        X_cal = X_train[calib_mask]
+        y_cal = y_train[calib_mask]
 
-        return float(np.mean(fold_maes))
+        # Fit model on proper training subjects
+        X_prop_scaled = self.scaler.fit_transform(X_prop)
+        self.model.fit(X_prop_scaled, y_prop)
 
-    sampler = optuna.samplers.TPESampler(seed=random_state)
-    study = optuna.create_study(direction="minimize", sampler=sampler)
-    study.optimize(objective, n_trials=n_trials)
+        # Compute non-conformity absolute residuals on held-out calibration subjects
+        X_cal_scaled = self.scaler.transform(X_cal)
+        cal_preds = self.model.predict(X_cal_scaled)
+        residuals = np.abs(y_cal - cal_preds)
 
-    logger.info(f"Optuna Best MAE: {study.best_value:.4f} with params: {study.best_params}")
-    return study.best_params
+        # Conformal quantile calculation with finite-sample correction
+        n_cal = len(residuals)
+        target_quantile = min(1.0, (np.ceil((n_cal + 1) * (1.0 - self.alpha))) / n_cal)
+        self.conformal_margin_ = float(np.quantile(residuals, target_quantile))
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        X_s = self.scaler.transform(X)
+        return self.model.predict(X_s)
+
+    def predict_intervals(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Returns (point_pred, lower_bound, upper_bound)."""
+        X_s = self.scaler.transform(X)
+        point = self.model.predict(X_s)
+        lower = point - self.conformal_margin_
+        upper = point + self.conformal_margin_
+        return point, lower, upper
 
 
 class QuantileProgressionEnsemble:
@@ -143,25 +169,30 @@ class QuantileProgressionEnsemble:
             **params
         )
         self.scaler = StandardScaler()
+        self.conformal_predictor = SubjectGroupedConformalPredictor(base_params=params, alpha=0.10, random_state=random_state)
 
-    def fit(self, X: np.ndarray, y: np.ndarray):
+    def fit(self, X: np.ndarray, y: np.ndarray, groups: Optional[np.ndarray] = None):
         X_s = self.scaler.fit_transform(X)
         self.point_model.fit(X_s, y)
         self.lower_model.fit(X_s, y)
         self.upper_model.fit(X_s, y)
+        if groups is not None:
+            self.conformal_predictor.fit_with_grouped_calibration(X, y, groups, calib_fraction=0.25)
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         X_s = self.scaler.transform(X)
         return self.point_model.predict(X_s)
 
-    def predict_intervals(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Returns (point_pred, lower_bound_0.05, upper_bound_0.95)."""
+    def predict_intervals(self, X: np.ndarray, use_conformal: bool = True) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Returns (point_pred, lower_bound, upper_bound)."""
+        if use_conformal and self.conformal_predictor.conformal_margin_ > 0.0:
+            return self.conformal_predictor.predict_intervals(X)
+
         X_s = self.scaler.transform(X)
         point = self.point_model.predict(X_s)
         lower = self.lower_model.predict(X_s)
         upper = self.upper_model.predict(X_s)
-        # Ensure monotonic bounds
         upper = np.maximum(upper, lower + 0.1)
         point = np.clip(point, lower, upper)
         return point, lower, upper
@@ -171,7 +202,7 @@ def save_progression_artifacts(
     model: Any,
     feature_names: List[str],
     artifacts_dir: Path,
-    version: str = "2.0.0"
+    version: str = "2.1.0"
 ):
     """Serialize model artifacts using joblib."""
     artifacts_dir.mkdir(parents=True, exist_ok=True)

@@ -23,7 +23,9 @@ def render_about_tab(metrics_data: dict):
         st.write(
             "* **UCI Telemonitoring (Track A):** 42 subjects, 5,875 recordings over a 6-month trial. "
             "Ages 36–85 (mean 64.8 years); 28 male, 14 female. At-Home Testing Device (AHTD) protocol.\n"
-            "* **UCI Screening (Track B):** 32 subjects, 195 recordings under controlled sound-booth acoustics."
+            "* **UCI Screening (Track B):** 32 unique parsed subjects (24 PD, 8 Healthy Controls), 195 recordings under controlled sound-booth acoustics. "
+            "*(Note: While the original 2007 paper abstract cited 31 people (23 PD), the actual `parkinsons.data` file contains 32 distinct subject tokens `S01`–`S50`; "
+            "our regex parser correctly isolates all 32 for zero-leakage validation).*"
         )
 
         st.markdown("#### 2. The Subject-Leakage Illusion")
@@ -36,12 +38,13 @@ def render_about_tab(metrics_data: dict):
         )
 
     with c2:
-        st.markdown("#### 3. Interpolated UPDRS Labels")
+        st.markdown("#### 3. Interpolated Labels & Persistence Ceiling")
         st.write(
             "In the Tsanas et al. telemonitoring trial, physical UPDRS examinations occurred only at months 0, 3, and 6. "
             "Daily UPDRS targets assigned to home voice tests were generated via linear interpolation. "
-            "Consequently, persistence and linear trend baselines perform exceptionally well on known patients, "
-            "while voice models encounter high acoustic noise against smooth interpolated targets."
+            "Consequently, the persistence baseline achieves MAE 0.112. However, persistence is an **information-advantaged ceiling, "
+            "not a competitor**: it presumes access to a recent clinical exam, defeating the purpose of autonomous telemonitoring. "
+            "On unseen patients, voice nowcast achieves MAE ~7.2, and personalised progression achieves MAE 2.81."
         )
 
         st.markdown("#### 4. Acoustic Domain Shift")
@@ -59,3 +62,4 @@ def render_about_tab(metrics_data: dict):
         "Environment variables can be configured via `.env` (copy from `.env.example`). "
         "No hardcoded credentials or ngrok tokens exist in this repository."
     )
+
