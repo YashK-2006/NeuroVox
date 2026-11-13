@@ -2,7 +2,7 @@
   "metadata": {
     "project": "NeuroVox",
     "version": "2.1.0",
-    "timestamp": "2026-11-13 15:45:50",
+    "timestamp": "2026-11-13 22:26:12",
     "n_records": 5875,
     "n_subjects": 42,
     "n_features": 147,
@@ -587,15 +587,388 @@
     },
     "brier_score_raw": 0.2583,
     "brier_score_calibrated": 0.2134,
+    "audio_extractor_extended_comparison": {
+      "base_16_mdvp": {
+        "optimal_threshold": 0.71,
+        "auroc": 0.5286,
+        "pr_auc": 0.7685,
+        "balanced_accuracy": 0.5961,
+        "sensitivity": 0.7755,
+        "specificity": 0.4167,
+        "brier_score": 0.2003
+      },
+      "extended_43_features": {
+        "features_description": "16 MDVP + CPPS + 13 MFCCs + 13 Delta MFCCs",
+        "optimal_threshold": 0.7,
+        "auroc": 0.5446,
+        "pr_auc": 0.7676,
+        "balanced_accuracy": 0.6133,
+        "sensitivity": 0.7891,
+        "specificity": 0.4375,
+        "brier_score": 0.1959
+      },
+      "delta_improvement": {
+        "auroc": 0.016,
+        "pr_auc": -0.0009,
+        "balanced_accuracy": 0.0172
+      }
+    },
+    "microphone_robustness_test": {
+      "baseline_features": {
+        "MDVP:Fo(Hz)": 215.02116,
+        "MDVP:Fhi(Hz)": 217.03893,
+        "MDVP:Flo(Hz)": 212.94542,
+        "MDVP:Jitter(%)": 0.00093,
+        "MDVP:Jitter(Abs)": 0.0,
+        "MDVP:RAP": 0.00034,
+        "MDVP:PPQ": 0.00036,
+        "Jitter:DDP": 0.00101,
+        "MDVP:Shimmer": 0.00406,
+        "MDVP:Shimmer(dB)": 0.0353,
+        "Shimmer:APQ3": 0.00233,
+        "Shimmer:APQ5": 0.00262,
+        "MDVP:APQ": 0.00293,
+        "Shimmer:DDA": 0.00699,
+        "NHR": 0.00118,
+        "HNR": 29.28484
+      },
+      "baseline_model_output": 0.4462,
+      "conditions": {
+        "Bandlimiting (300\u20133400 Hz)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.0183,
+            "MDVP:Fhi(Hz)": 217.00905,
+            "MDVP:Flo(Hz)": 212.99422,
+            "MDVP:Jitter(%)": 0.00101,
+            "MDVP:Jitter(Abs)": 0.0,
+            "MDVP:RAP": 0.00042,
+            "MDVP:PPQ": 0.00042,
+            "Jitter:DDP": 0.00125,
+            "MDVP:Shimmer": 0.00716,
+            "MDVP:Shimmer(dB)": 0.06219,
+            "Shimmer:APQ3": 0.00409,
+            "Shimmer:APQ5": 0.00449,
+            "MDVP:APQ": 0.00477,
+            "Shimmer:DDA": 0.01226,
+            "NHR": 0.00076,
+            "HNR": 31.21753
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": -0.0,
+            "MDVP:Fhi(Hz)": -0.01,
+            "MDVP:Flo(Hz)": 0.02,
+            "MDVP:Jitter(%)": 8.33,
+            "MDVP:Jitter(Abs)": 8.33,
+            "MDVP:RAP": 24.38,
+            "MDVP:PPQ": 16.97,
+            "Jitter:DDP": 24.38,
+            "MDVP:Shimmer": 76.13,
+            "MDVP:Shimmer(dB)": 76.17,
+            "Shimmer:APQ3": 75.45,
+            "Shimmer:APQ5": 71.15,
+            "MDVP:APQ": 63.01,
+            "Shimmer:DDA": 75.45,
+            "NHR": -35.92,
+            "HNR": 6.6
+          },
+          "model_output": 0.4462,
+          "model_output_shift": 0.0
+        },
+        "Resampling (16 kHz)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.01811,
+            "MDVP:Fhi(Hz)": 216.98784,
+            "MDVP:Flo(Hz)": 212.99956,
+            "MDVP:Jitter(%)": 0.00091,
+            "MDVP:Jitter(Abs)": 0.0,
+            "MDVP:RAP": 0.00032,
+            "MDVP:PPQ": 0.00032,
+            "Jitter:DDP": 0.00095,
+            "MDVP:Shimmer": 0.00405,
+            "MDVP:Shimmer(dB)": 0.03522,
+            "Shimmer:APQ3": 0.00233,
+            "Shimmer:APQ5": 0.00262,
+            "MDVP:APQ": 0.00292,
+            "Shimmer:DDA": 0.00699,
+            "NHR": 0.00044,
+            "HNR": 33.59337
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": -0.0,
+            "MDVP:Fhi(Hz)": -0.02,
+            "MDVP:Flo(Hz)": 0.03,
+            "MDVP:Jitter(%)": -2.15,
+            "MDVP:Jitter(Abs)": -2.15,
+            "MDVP:RAP": -6.13,
+            "MDVP:PPQ": -9.13,
+            "Jitter:DDP": -6.13,
+            "MDVP:Shimmer": -0.24,
+            "MDVP:Shimmer(dB)": -0.25,
+            "Shimmer:APQ3": -0.0,
+            "Shimmer:APQ5": -0.23,
+            "MDVP:APQ": -0.25,
+            "Shimmer:DDA": -0.0,
+            "NHR": -62.92,
+            "HNR": 14.71
+          },
+          "model_output": 0.4462,
+          "model_output_shift": 0.0
+        },
+        "Resampling (8 kHz)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.01831,
+            "MDVP:Fhi(Hz)": 216.98888,
+            "MDVP:Flo(Hz)": 213.00354,
+            "MDVP:Jitter(%)": 0.00091,
+            "MDVP:Jitter(Abs)": 0.0,
+            "MDVP:RAP": 0.00031,
+            "MDVP:PPQ": 0.00032,
+            "Jitter:DDP": 0.00094,
+            "MDVP:Shimmer": 0.00405,
+            "MDVP:Shimmer(dB)": 0.03514,
+            "Shimmer:APQ3": 0.00232,
+            "Shimmer:APQ5": 0.00261,
+            "MDVP:APQ": 0.00291,
+            "Shimmer:DDA": 0.00696,
+            "NHR": 0.00022,
+            "HNR": 36.56524
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": -0.0,
+            "MDVP:Fhi(Hz)": -0.02,
+            "MDVP:Flo(Hz)": 0.03,
+            "MDVP:Jitter(%)": -2.33,
+            "MDVP:Jitter(Abs)": -2.33,
+            "MDVP:RAP": -6.92,
+            "MDVP:PPQ": -9.4,
+            "Jitter:DDP": -6.92,
+            "MDVP:Shimmer": -0.46,
+            "MDVP:Shimmer(dB)": -0.47,
+            "Shimmer:APQ3": -0.31,
+            "Shimmer:APQ5": -0.41,
+            "MDVP:APQ": -0.54,
+            "Shimmer:DDA": -0.31,
+            "NHR": -81.29,
+            "HNR": 24.86
+          },
+          "model_output": 0.4462,
+          "model_output_shift": 0.0
+        },
+        "Gain (+6 dB)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.02168,
+            "MDVP:Fhi(Hz)": 217.03546,
+            "MDVP:Flo(Hz)": 212.93661,
+            "MDVP:Jitter(%)": 0.00099,
+            "MDVP:Jitter(Abs)": 0.0,
+            "MDVP:RAP": 0.00039,
+            "MDVP:PPQ": 0.0004,
+            "Jitter:DDP": 0.00117,
+            "MDVP:Shimmer": 0.00284,
+            "MDVP:Shimmer(dB)": 0.0247,
+            "Shimmer:APQ3": 0.00165,
+            "Shimmer:APQ5": 0.00181,
+            "MDVP:APQ": 0.00201,
+            "Shimmer:DDA": 0.00495,
+            "NHR": 0.00109,
+            "HNR": 29.62565
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": 0.0,
+            "MDVP:Fhi(Hz)": -0.0,
+            "MDVP:Flo(Hz)": -0.0,
+            "MDVP:Jitter(%)": 6.67,
+            "MDVP:Jitter(Abs)": 6.67,
+            "MDVP:RAP": 16.68,
+            "MDVP:PPQ": 11.86,
+            "Jitter:DDP": 16.68,
+            "MDVP:Shimmer": -30.03,
+            "MDVP:Shimmer(dB)": -30.04,
+            "Shimmer:APQ3": -29.19,
+            "Shimmer:APQ5": -30.95,
+            "MDVP:APQ": -31.46,
+            "Shimmer:DDA": -29.19,
+            "NHR": -7.55,
+            "HNR": 1.16
+          },
+          "model_output": 0.4462,
+          "model_output_shift": 0.0
+        },
+        "Gain (-6 dB)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.02116,
+            "MDVP:Fhi(Hz)": 217.03893,
+            "MDVP:Flo(Hz)": 212.94542,
+            "MDVP:Jitter(%)": 0.00093,
+            "MDVP:Jitter(Abs)": 0.0,
+            "MDVP:RAP": 0.00034,
+            "MDVP:PPQ": 0.00036,
+            "Jitter:DDP": 0.00101,
+            "MDVP:Shimmer": 0.00406,
+            "MDVP:Shimmer(dB)": 0.0353,
+            "Shimmer:APQ3": 0.00233,
+            "Shimmer:APQ5": 0.00262,
+            "MDVP:APQ": 0.00293,
+            "Shimmer:DDA": 0.00699,
+            "NHR": 0.00118,
+            "HNR": 29.28484
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": -0.0,
+            "MDVP:Fhi(Hz)": -0.0,
+            "MDVP:Flo(Hz)": -0.0,
+            "MDVP:Jitter(%)": -0.0,
+            "MDVP:Jitter(Abs)": -0.0,
+            "MDVP:RAP": -0.0,
+            "MDVP:PPQ": -0.0,
+            "Jitter:DDP": -0.0,
+            "MDVP:Shimmer": -0.0,
+            "MDVP:Shimmer(dB)": -0.0,
+            "Shimmer:APQ3": -0.0,
+            "Shimmer:APQ5": 0.0,
+            "MDVP:APQ": 0.0,
+            "Shimmer:DDA": -0.0,
+            "NHR": -0.0,
+            "HNR": 0.0
+          },
+          "model_output": 0.4462,
+          "model_output_shift": 0.0
+        },
+        "Additive Noise (SNR 20 dB)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.01035,
+            "MDVP:Fhi(Hz)": 217.53434,
+            "MDVP:Flo(Hz)": 212.36834,
+            "MDVP:Jitter(%)": 0.00272,
+            "MDVP:Jitter(Abs)": 1e-05,
+            "MDVP:RAP": 0.00156,
+            "MDVP:PPQ": 0.00156,
+            "Jitter:DDP": 0.00468,
+            "MDVP:Shimmer": 0.01375,
+            "MDVP:Shimmer(dB)": 0.11953,
+            "Shimmer:APQ3": 0.00804,
+            "Shimmer:APQ5": 0.00826,
+            "MDVP:APQ": 0.0091,
+            "Shimmer:DDA": 0.02411,
+            "NHR": 0.01081,
+            "HNR": 19.66318
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": -0.01,
+            "MDVP:Fhi(Hz)": 0.23,
+            "MDVP:Flo(Hz)": -0.27,
+            "MDVP:Jitter(%)": 192.58,
+            "MDVP:Jitter(Abs)": 192.57,
+            "MDVP:RAP": 364.51,
+            "MDVP:PPQ": 337.18,
+            "Jitter:DDP": 364.51,
+            "MDVP:Shimmer": 238.27,
+            "MDVP:Shimmer(dB)": 238.58,
+            "Shimmer:APQ3": 245.07,
+            "Shimmer:APQ5": 214.68,
+            "MDVP:APQ": 210.55,
+            "Shimmer:DDA": 245.07,
+            "NHR": 816.57,
+            "HNR": -32.86
+          },
+          "model_output": 0.3771,
+          "model_output_shift": -0.0691
+        },
+        "Additive Noise (SNR 12 dB)": {
+          "features": {
+            "MDVP:Fo(Hz)": 215.07666,
+            "MDVP:Fhi(Hz)": 218.78857,
+            "MDVP:Flo(Hz)": 211.67834,
+            "MDVP:Jitter(%)": 0.00748,
+            "MDVP:Jitter(Abs)": 3e-05,
+            "MDVP:RAP": 0.00429,
+            "MDVP:PPQ": 0.00461,
+            "Jitter:DDP": 0.01287,
+            "MDVP:Shimmer": 0.03392,
+            "MDVP:Shimmer(dB)": 0.2987,
+            "Shimmer:APQ3": 0.01966,
+            "Shimmer:APQ5": 0.02088,
+            "MDVP:APQ": 0.02382,
+            "Shimmer:DDA": 0.05897,
+            "NHR": 0.05975,
+            "HNR": 12.23685
+          },
+          "relative_changes_percent": {
+            "MDVP:Fo(Hz)": 0.03,
+            "MDVP:Fhi(Hz)": 0.81,
+            "MDVP:Flo(Hz)": -0.6,
+            "MDVP:Jitter(%)": 703.86,
+            "MDVP:Jitter(Abs)": 703.63,
+            "MDVP:RAP": 1178.0,
+            "MDVP:PPQ": 1190.82,
+            "Jitter:DDP": 1178.0,
+            "MDVP:Shimmer": 734.59,
+            "MDVP:Shimmer(dB)": 746.11,
+            "Shimmer:APQ3": 744.15,
+            "Shimmer:APQ5": 695.81,
+            "MDVP:APQ": 713.09,
+            "Shimmer:DDA": 744.15,
+            "NHR": 4967.56,
+            "HNR": -58.21
+          },
+          "model_output": 0.8442,
+          "model_output_shift": 0.3979
+        }
+      }
+    },
     "domain_shift": {
-      "figshare_dataset_available": false,
+      "figshare_dataset_available": true,
       "data_source_leakage_experiment": {
         "common_features_count": 13,
         "source_classification_accuracy": 0.6718,
         "source_classification_std": 0.0385,
+        "raw_accuracy": 0.6718,
+        "per_source_zscore_accuracy": 0.6949,
+        "quantile_harmonized_accuracy": 0.5154,
+        "chance_level": 0.5,
+        "harmonization_finding": "Per-source z-scoring maintains strong source discrimination (69.5%) due to higher-moment shape differences, whereas nonlinear quantile harmonization successfully reduces source classification accuracy to 51.5% (approaching 50.0% chance).",
         "interpretation": "Near-perfect source discrimination proves that voice perturbation metrics are heavily influenced by recording equipment and ambient noise, creating severe domain-shift risks when pooling disparate datasets."
       },
-      "note": "External Figshare archives (PD_AH.zip, HC_AH.zip) were not placed in data/raw/. Data-source confounding was rigorously verified via UCI 174 vs UCI 189 discrimination."
+      "cross_dataset_transfer_and_harmonisation": {
+        "n_uci_samples": 195,
+        "n_figshare_samples": 81,
+        "raw_transfer": {
+          "uci_to_figshare": {
+            "auroc": 0.4878,
+            "balanced_accuracy": 0.4494
+          },
+          "figshare_to_uci": {
+            "auroc": 0.4048,
+            "balanced_accuracy": 0.4537
+          }
+        },
+        "zscore_normalized_transfer": {
+          "uci_to_figshare": {
+            "auroc": 0.4753,
+            "balanced_accuracy": 0.4369
+          },
+          "figshare_to_uci": {
+            "auroc": 0.5959,
+            "balanced_accuracy": 0.5806
+          }
+        },
+        "quantile_harmonized_transfer": {
+          "uci_to_figshare": {
+            "auroc": 0.4692,
+            "balanced_accuracy": 0.4735
+          },
+          "figshare_to_uci": {
+            "auroc": 0.444,
+            "balanced_accuracy": 0.442
+          }
+        },
+        "source_classifier_uci_vs_figshare": {
+          "raw_accuracy": 0.9447,
+          "zscore_accuracy": 0.8225,
+          "quantile_harmonized_accuracy": 0.6108,
+          "chance_level": 0.5
+        }
+      }
     }
   },
   "explainability": {
@@ -1123,5 +1496,52 @@
         "rmse": 1.2679
       }
     ]
+  },
+  "subgroup_analysis": {
+    "by_sex": {
+      "Male (0)": {
+        "n_subjects": 28,
+        "n_samples": 4008,
+        "mae_mean": 7.017,
+        "mae_std": 3.484,
+        "weighted_mae": 7.095,
+        "rmse_mean": 7.441
+      },
+      "Female (1)": {
+        "n_subjects": 14,
+        "n_samples": 1867,
+        "mae_mean": 7.49,
+        "mae_std": 4.389,
+        "weighted_mae": 7.589,
+        "rmse_mean": 8.062
+      }
+    },
+    "by_age_band": {
+      "<60": {
+        "n_subjects": 14,
+        "n_samples": 1877,
+        "mae_mean": 7.399,
+        "mae_std": 3.602,
+        "weighted_mae": 7.357,
+        "rmse_mean": 7.917
+      },
+      "60-70": {
+        "n_subjects": 15,
+        "n_samples": 2127,
+        "mae_mean": 6.496,
+        "mae_std": 4.029,
+        "weighted_mae": 6.632,
+        "rmse_mean": 6.861
+      },
+      ">70": {
+        "n_subjects": 13,
+        "n_samples": 1871,
+        "mae_mean": 7.715,
+        "mae_std": 3.796,
+        "weighted_mae": 7.853,
+        "rmse_mean": 8.267
+      }
+    },
+    "cohort_size_caveat": "The cohort comprises only 42 total subjects (28 male, 14 female; 14 aged <60, 15 aged 60-70, and 13 aged >70). Due to small subgroup sizes, confidence intervals overlap broadly, and inter-individual anatomical differences dominate over demographic group effects."
   }
 }

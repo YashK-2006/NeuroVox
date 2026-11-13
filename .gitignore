@@ -50,6 +50,11 @@ data/processed/*
 .coverage
 htmlcov/
 
+# Local databases
+*.db
+data/*.db
+htmlcov/
+
 # App temporary files
 temp.wav
 temp_*.wav

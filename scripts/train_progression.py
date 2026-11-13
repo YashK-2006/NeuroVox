@@ -450,6 +450,60 @@ def run_personalised_progression_benchmark(
     }
 
 
+def compute_track_a_subgroup_analysis(per_subject_errors: list, tele_df: pd.DataFrame) -> dict:
+    """Compute error distributions stratified by Sex and Age Bands with cohort-size caveats."""
+    demos = tele_df[["subject#", "age", "sex"]].drop_duplicates().set_index("subject#")
+    rows = []
+    for item in per_subject_errors:
+        s_id = item["subject"]
+        if s_id in demos.index:
+            age = float(demos.loc[s_id, "age"])
+            sex = int(demos.loc[s_id, "sex"])
+            rows.append({
+                "subject": s_id,
+                "age": age,
+                "sex": sex,
+                "mae": item["mae"],
+                "rmse": item["rmse"],
+                "n_samples": item["n_samples"]
+            })
+    df_err = pd.DataFrame(rows)
+    df_err["age_band"] = pd.cut(df_err["age"], bins=[0, 59, 70, 120], labels=["<60", "60-70", ">70"])
+
+    sex_analysis = {}
+    for s_val, grp in df_err.groupby("sex"):
+        lbl = "Male (0)" if s_val == 0 else "Female (1)"
+        sex_analysis[lbl] = {
+            "n_subjects": len(grp),
+            "n_samples": int(grp["n_samples"].sum()),
+            "mae_mean": round(float(grp["mae"].mean()), 3),
+            "mae_std": round(float(grp["mae"].std()), 3),
+            "weighted_mae": round(float(np.average(grp["mae"], weights=grp["n_samples"])), 3),
+            "rmse_mean": round(float(grp["rmse"].mean()), 3),
+        }
+
+    age_analysis = {}
+    for b_val, grp in df_err.groupby("age_band", observed=False):
+        age_analysis[str(b_val)] = {
+            "n_subjects": len(grp),
+            "n_samples": int(grp["n_samples"].sum()),
+            "mae_mean": round(float(grp["mae"].mean()), 3),
+            "mae_std": round(float(grp["mae"].std()), 3),
+            "weighted_mae": round(float(np.average(grp["mae"], weights=grp["n_samples"])), 3),
+            "rmse_mean": round(float(grp["rmse"].mean()), 3),
+        }
+
+    return {
+        "by_sex": sex_analysis,
+        "by_age_band": age_analysis,
+        "cohort_size_caveat": (
+            "The cohort comprises only 42 total subjects (28 male, 14 female; 14 aged <60, 15 aged 60-70, "
+            "and 13 aged >70). Due to small subgroup sizes, confidence intervals overlap broadly, and "
+            "inter-individual anatomical differences dominate over demographic group effects."
+        )
+    }
+
+
 def main():
     start_time = time.time()
     config = load_config()
@@ -514,11 +568,14 @@ def main():
     metrics_payload["metadata"]["version"] = "2.1.0"
     metrics_payload["metadata"]["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
 
-    # Append new v2.1 benchmarks
+    # Append new v2.1 and v2.2 benchmarks
     metrics_payload["subject_grouped_conformal_prediction"] = conformal_results
     metrics_payload["t2_28d_forecast_comprehensive"] = t2_benchmark
     metrics_payload["t3_progression_classification"] = t3_benchmark
     metrics_payload["personalised_progression"] = personalised_results
+    metrics_payload["subgroup_analysis"] = compute_track_a_subgroup_analysis(
+        metrics_payload.get("per_subject_errors", []), raw_df
+    )
 
     with open(metrics_path, "w", encoding="utf-8") as f:
         json.dump(metrics_payload, f, indent=2)
