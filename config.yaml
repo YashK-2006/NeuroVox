@@ -1,0 +1,83 @@
+# NeuroVox Configuration File
+project:
+  name: "NeuroVox"
+  version: "2.0.0"
+  random_seed: 42
+  disclaimer: "Academic prototype only — NOT a medical diagnostic device."
+
+paths:
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  artifacts_dir: "artifacts"
+  figures_dir: "reports/figures"
+  docs_dir: "docs"
+  telemonitoring_raw: "data/raw/telemonitoring.csv"
+  screening_uci_raw: "data/raw/parkinsons_uci.csv"
+  figshare_pd_zip: "data/raw/PD_AH.zip"
+  figshare_hc_zip: "data/raw/HC_AH.zip"
+
+targets:
+  t1_nowcast:
+    target_col: "motor_UPDRS"
+    description: "motor_UPDRS severity at time t from voice up to t"
+  t2_forecast:
+    horizon_days: 28
+    tolerance_days: 7
+    description: "Change in motor_UPDRS over next H days (motor_UPDRS_{t+H} - motor_UPDRS_t)"
+  t3_progression_class:
+    slope_threshold: 0.05
+    description: "Fast vs slow progressor classified by per-subject UPDRS longitudinal slope"
+
+features:
+  base_voice_features:
+    - "Jitter(%)"
+    - "Jitter(Abs)"
+    - "Jitter:RAP"
+    - "Jitter:PPQ5"
+    - "Jitter:DDP"
+    - "Shimmer"
+    - "Shimmer(dB)"
+    - "Shimmer:APQ3"
+    - "Shimmer:APQ5"
+    - "Shimmer:APQ11"
+    - "Shimmer:DDA"
+    - "NHR"
+    - "HNR"
+    - "RPDE"
+    - "DFA"
+    - "PPE"
+  covariates:
+    - "age"
+    - "sex"
+  temporal:
+    lag_orders: [1, 2]
+    rolling_windows_days: [7, 14]
+    include_baseline_delta: true
+    include_cumulative_slope: true
+    include_weekly_aggregation: true
+
+validation:
+  subject_k_folds: 5
+  temporal_test_ratio: 0.25
+  bootstrap_iterations: 1000
+  confidence_level: 0.95
+
+modeling:
+  optuna:
+    n_trials: 35
+    timeout_seconds: 300
+    seed: 42
+  uncertainty:
+    quantiles: [0.05, 0.5, 0.95]
+    alpha: 0.10  # 90% coverage for conformal prediction
+
+screening:
+  audio:
+    trim_start_sec: 0.2
+    trim_end_sec: 0.2
+    target_intensity_db: 70.0
+    min_duration_sec: 1.0
+    pitch_floor: 75.0
+    pitch_ceiling: 500.0
+  decision_threshold: 0.60
+  calibration_method: "isotonic"
