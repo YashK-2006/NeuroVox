@@ -2,7 +2,7 @@
   "metadata": {
     "project": "NeuroVox",
     "version": "2.0.0",
-    "timestamp": "2026-11-13 15:21:22",
+    "timestamp": "2026-11-13 15:34:18",
     "n_records": 5875,
     "n_subjects": 42,
     "n_features": 147,
@@ -141,28 +141,28 @@
       }
     },
     "Linear_Mixed_Effects": {
-      "mae_mean": 7.1104,
-      "mae_std": 0.9437,
-      "rmse_mean": 8.2167,
-      "rmse_std": 0.7507,
-      "r2_mean": -0.1585,
-      "r2_std": 0.2715,
-      "spearman_rho_mean": 0.0,
-      "spearman_rho_std": 0.0,
+      "mae_mean": 7.1111,
+      "mae_std": 0.7601,
+      "rmse_mean": 8.2404,
+      "rmse_std": 0.5185,
+      "r2_mean": -0.1746,
+      "r2_std": 0.2922,
+      "spearman_rho_mean": 0.1654,
+      "spearman_rho_std": 0.1686,
       "oof_overall": {
-        "mae": 7.136,
-        "rmse": 8.2646,
-        "r2": -0.0337,
-        "spearman_rho": -0.2083
+        "mae": 7.1343,
+        "rmse": 8.2689,
+        "r2": -0.0348,
+        "spearman_rho": 0.163
       },
       "bootstrap_ci_95": {
         "mae": [
-          7.0309,
-          7.2382
+          7.0214,
+          7.2393
         ],
         "r2": [
-          -0.0371,
-          -0.031
+          -0.0531,
+          -0.0164
         ]
       }
     },
@@ -244,10 +244,10 @@
       "spearman_rho": 0.2587
     },
     "Linear_Mixed_Effects": {
-      "mae": 6.8448,
-      "rmse": 8.4066,
-      "r2": -0.1055,
-      "spearman_rho": 0.0
+      "mae": 7.404,
+      "rmse": 9.2318,
+      "r2": -0.3332,
+      "spearman_rho": -0.372
     },
     "LightGBM": {
       "mae": 7.6505,
@@ -561,31 +561,6 @@
       "rmse": 2.4667
     }
   ],
-  "explainability": {
-    "stability": {
-      "mean_spearman_rho": 0.7728,
-      "std_spearman_rho": 0.0459,
-      "mean_kendall_tau": 0.6268,
-      "std_kendall_tau": 0.0422,
-      "n_fold_comparisons": 10
-    },
-    "top_5_base_biomarkers": {
-      "DFA": 1.7619921293857974,
-      "NHR": 1.2184470791412068,
-      "RPDE": 0.7512699635770357,
-      "Jitter(Abs)": 0.5182553209582891,
-      "HNR": 0.4724028198825728
-    },
-    "temporal_pattern_contributions": {
-      "Demographic Covariates (Age, Sex)": 4.828094215466191,
-      "Rolling Statistics (7d & 14d)": 3.6625603665810686,
-      "Cumulative Trend (OLS Slope so far)": 2.379929338556896,
-      "Study Elapsed Time (Days from baseline)": 0.48854040201146626,
-      "Baseline Delta (\u0394 from Week 1)": 0.40674741784284446,
-      "Lagged History (Lag-1 & Lag-2)": 0.07639581988334786,
-      "Raw Phonations (Current visit)": 0.055433158147535265
-    }
-  },
   "track_b_screening": {
     "dataset": "UCI 174 Parkinsons Voice Screening",
     "n_samples": 195,
@@ -621,6 +596,31 @@
         "interpretation": "Near-perfect source discrimination proves that voice perturbation metrics are heavily influenced by recording equipment and ambient noise, creating severe domain-shift risks when pooling disparate datasets."
       },
       "note": "External Figshare archives (PD_AH.zip, HC_AH.zip) were not placed in data/raw/. Data-source confounding was rigorously verified via UCI 174 vs UCI 189 discrimination."
+    }
+  },
+  "explainability": {
+    "stability": {
+      "mean_spearman_rho": 0.7728,
+      "std_spearman_rho": 0.0459,
+      "mean_kendall_tau": 0.6268,
+      "std_kendall_tau": 0.0422,
+      "n_fold_comparisons": 10
+    },
+    "top_5_base_biomarkers": {
+      "DFA": 1.7619921293857974,
+      "NHR": 1.2184470791412068,
+      "RPDE": 0.7512699635770357,
+      "Jitter(Abs)": 0.5182553209582891,
+      "HNR": 0.4724028198825728
+    },
+    "temporal_pattern_contributions": {
+      "Demographic Covariates (Age, Sex)": 4.828094215466191,
+      "Rolling Statistics (7d & 14d)": 3.6625603665810686,
+      "Cumulative Trend (OLS Slope so far)": 2.379929338556896,
+      "Study Elapsed Time (Days from baseline)": 0.48854040201146626,
+      "Baseline Delta (\u0394 from Week 1)": 0.40674741784284446,
+      "Lagged History (Lag-1 & Lag-2)": 0.07639581988334786,
+      "Raw Phonations (Current visit)": 0.055433158147535265
     }
   }
 }
