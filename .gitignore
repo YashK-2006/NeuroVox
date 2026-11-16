@@ -61,3 +61,4 @@ htmlcov/
 # App temporary files
 temp.wav
 temp_*.wav
+scratch/
