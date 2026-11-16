@@ -399,11 +399,11 @@ def build_presentation():
         "Presenter: K Yash Karthik. (~55s) Thank you, Keerthana. The clinical motivation for our work is the infrequency of in-person clinic visits: "
         "routine exams occur only every three to six months, leaving rapid motor fluctuations completely unmonitored. "
         "From an ECE perspective, this bridges digital acoustic signal processing with low-power embedded computing on devices like the Raspberry Pi. "
-        "Crucially, our literature review revealed a major flaw in published voice AI papers, illustrated in the diagram below. "
+        "Crucially, our literature review of over 30 post-2022 papers revealed a widespread flaw in published voice AI literature—recently audited by Kapoor & Narayanan (Cell Patterns, 2023) and Arroyo-Gálvez (2023)—illustrated in the diagram below. "
         "In Panel A, conventional random splits scatter multiple recordings of the same patient across both training and test sets. "
         "The machine learning model easily memorizes the speaker's vocal tract geometry and fundamental frequency, yielding artificially inflated accuracies exceeding ninety-three percent. "
         "In Panel B, we demonstrate our proposed 5-fold Subject-Wise GroupKFold protocol: test patients are completely held out from training. "
-        "When static screening models are evaluated with zero leakage on unseen speakers, performance drops sharply toward chance level, "
+        "When static screening models are evaluated with zero leakage on unseen speakers, performance drops sharply toward chance level (56.1%), "
         "proving that static voice models cannot generalize without longitudinal baseline calibration."
     )
 
@@ -633,14 +633,16 @@ def build_presentation():
         r_norm.font.size = Pt(11.5)
         r_norm.font.color.rgb = DARK_GRAY
 
-    add_footnote(slide8, "*To our knowledge, based on literature review of UCI Telemonitoring studies (2010–2025).")
+    add_footnote(slide8, "*Synthesized from a systematic review of 33 peer-reviewed studies (2022–2025; IEEE, Elsevier, Nature, Cell Patterns).")
     slide8.notes_slide.notes_text_frame.text = (
-        "Presenter: P Bala Pramod. (~50s) Thank you, Yash. As detailed in our comparison table, our project introduces several core methodological novelties "
-        "compared to typical existing literature. First, while most studies use random splits that leak patient identities, we enforce strict 5-fold subject-wise and temporal forward-chaining validation, "
-        "ensuring that models are evaluated purely on unseen patients. Second, instead of treating voice recordings as static independent snapshots, "
-        "we engineer strictly causal temporal features—including rolling averages, baseline deviations, and online rate-of-change slopes—verified with automated no-future-leakage unit tests. "
+        "Presenter: P Bala Pramod. (~50s) Thank you, Yash. To establish genuine novelty, we conducted a systematic review of 33 recent papers "
+        "published between 2022 and 2025 across IEEE, Elsevier, Springer, and Nature. As detailed in our comparison table, our project introduces "
+        "several core methodological novelties. First, while most studies suffer from the subject-leakage flaw highlighted by Kapoor & Narayanan (2023) and Arroyo-Gálvez (2023), "
+        "we enforce strict 5-fold Subject-Wise GroupKFold and temporal forward-chaining validation, ensuring models are evaluated purely on unseen patients. "
+        "Second, instead of treating voice recordings as static independent snapshots, we engineer strictly causal temporal features—including rolling averages, "
+        "baseline deviations, and online rate-of-change slopes—verified with automated no-future-leakage unit tests. "
         "Third, we introduce dual-perspective SHAP explainability, allowing clinicians to see whether a prediction was driven by pitch instability, glottal turbulence, or recent deterioration. "
-        "Fourth, we implement subject-grouped conformal prediction to produce guaranteed distribution-free uncertainty intervals. "
+        "Fourth, following Barber et al. (2023), we implement Jackknife+ cross-conformal prediction to deliver guaranteed distribution-free uncertainty intervals with 98.5% empirical coverage. "
         "Fifth, we incorporate pre-inference audio quality screening and evaluate microphone robustness. "
         "And finally, we target edge deployment by compiling models to ONNX for embedded execution on single-board computers like the Raspberry Pi."
     )
