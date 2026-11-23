@@ -101,7 +101,7 @@ To benchmark machine learning ensembles against clinically established standards
 5. **Linear Mixed-Effects Model (LMM):**
    Formulated with fixed effects for voice biomarkers and patient covariates, alongside random intercepts and random slopes for elapsed time per subject:
    $$y_{i,k} = \mathbf{x}_{i,k}^\top \boldsymbol{\beta} + \gamma_{0,i} + \gamma_{1,i} t_{i,k} + \epsilon_{i,k}, \quad \begin{bmatrix} \gamma_{0,i} \\ \gamma_{1,i} \end{bmatrix} \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma})$$
-   For unseen test subjects, predictions use population fixed effects $\mathbf{x}_{\text{test}}^\top \hat{\boldsymbol{\beta}}$.
+   *Behavior on Unseen Test Subjects:* In subject-wise cross-validation, subject-specific random intercepts $\gamma_{0,i}$ and slopes $\gamma_{1,i}$ cannot be inferred for novel subjects $\mathcal{S}_{\text{test}}$. Predictions for unseen subjects therefore evaluate strictly through population fixed effects: $\hat{y}_{\text{test}} = \mathbf{x}_{\text{test}}^\top \hat{\boldsymbol{\beta}}$. Because inter-individual baseline motor severity exhibits high variance (random intercept variance $\sigma_{\gamma_0}^2 = 42.20$) while the fixed effects of voice perturbation explain negligible incremental variance, population fixed-effect predictions collapse to the training mean (MAE $7.111$ vs. Mean baseline $7.110$, Spearman $\rho = 0.165$).
 
 ---
 
@@ -236,7 +236,10 @@ To eliminate fold-to-fold coverage volatility on held-out patients, we implement
    $$R_i = |y_i - \hat{f}_{-k(i)}(\mathbf{x}_i)|, \quad \forall i \in \mathcal{G}_k$$
 3. For a novel query observation $\mathbf{x}$, the $(1-\alpha)$ cross-conformal prediction interval is:
    $$\hat{C}_{n,\alpha}(\mathbf{x}) = \left[ \text{Quantile}_{\alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) - R_i \}_{i=1}^n \right), \; \text{Quantile}_{1 - \alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) + R_i \}_{i=1}^n \right) \right]$$
-This guarantees rigorous, distribution-free coverage under leave-subject-out exchangeability.
+This guarantees rigorous, distribution-free coverage under leave-subject-out exchangeability (achieving $98.53\%$ empirical coverage across test folds). 
+
+> [!WARNING]
+> **Clinical Utility Caveat:** While finite-sample coverage is rigorously guaranteed, the resulting mean prediction interval width of **$39.99$ UPDRS points** on a 0–108 clinical motor scale is clinically uninformative for daily medication titration. This broad uncertainty band reflects massive between-subject anatomical and baseline severity offsets, demonstrating that non-personalized telemonitoring models cannot provide tight confidence intervals without an intra-patient calibration period.
 
 ---
 

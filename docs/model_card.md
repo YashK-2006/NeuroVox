@@ -81,20 +81,20 @@
 | **v2.1 Split-Conformal** | $81.19\% \pm 20.3\%$ | $31.00$ pts | $[41.3\%, 96.1\%]$ |
 | **v2.2 Jackknife+ Cross-Conformal** | **$98.53\% \pm 2.78\%$** | $39.99$ pts | $[93.0\%, 100.0\%]$ |
 
-*Empirical Finding:* Jackknife+ cross-conformal prediction provides valid coverage across all held-out folds ($\ge 93\%$), eliminating the fold vulnerability of split-conformal caused by outlier patient severity.
+*Empirical Finding & Clinical Caveat:* Jackknife+ cross-conformal prediction provides valid coverage across all held-out folds ($\ge 93\%$), eliminating the fold vulnerability of split-conformal. However, its mean interval width of **~40.0 UPDRS points** on a 0–108 scale is clinically uninformative for daily outpatient titration, reflecting severe inter-subject baseline severity differences rather than purely modeling uncertainty.
 
-### Track A: Multi-Horizon Prognostic Sensitivity Analysis
+### Track A: Multi-Horizon Prognostic Sensitivity Analysis (Predicting $\Delta \text{motor\_UPDRS}$)
 
 | Forecast Horizon ($H$) | Sample Pairs ($N$) | Zero-Change MAE | Linear Trend MAE | Time-Only MAE | Voice + Time MAE |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
-| **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
-| **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
-| **$H = 28$ Days** | 4,981 | **1.299** | 1.424 | 7.156 | 7.413 |
-| **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
-| **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
+| **$H = 7$ Days** | 5,799 | **0.326** | 0.234 | 0.344 | 0.337 |
+| **$H = 14$ Days** | 5,414 | **0.663** | 0.457 | 0.691 | 0.689 |
+| **$H = 21$ Days** | 5,199 | **0.989** | 0.702 | 1.015 | 1.016 |
+| **$H = 28$ Days** | 4,981 | **1.299** | 0.966 | 1.369 | 1.338 |
+| **$H = 42$ Days** | 4,489 | **1.882** | 1.530 | 1.945 | 1.929 |
+| **$H = 56$ Days** | 4,068 | **2.398** | 2.160 | 2.467 | 2.469 |
 
-*Prognostic Takeaway:* For short windows ($H \le 28$d), zero-change persistence achieves low error because motor UPDRS changes slowly. Beyond 4 weeks ($H \ge 42$d), zero-change error degrades significantly ($> 2.39$ pts).
+*Prognostic Takeaway:* When models are configured strictly to predict future symptom change ($\Delta \text{motor\_UPDRS} = y_{t+H} - y_t$), error scales smoothly with horizon length. Machine learning models (Voice+Time MAE 1.338 at 28d) still lose to the naive Zero-Change persistence baseline (MAE 1.299) and Per-Subject Trend (MAE 0.966), showing that acoustic features contribute negligible incremental trajectory signal over short-to-medium horizons.
 
 ### Track B: Audio Extractor Feature Ablation (Subject-Wise CV, 32 Subjects)
 
@@ -119,11 +119,11 @@
 
 ### Track B: Domain Shift & Quantile Harmonisation
 
-| Harmonisation Method | Source Classifier Acc (UCI vs Figshare) | UCI $\to$ Figshare AUROC | Figshare $\to$ UCI AUROC |
+| Harmonisation Method | Source Classifier Acc (UCI vs Figshare) | UCI $\to$ Figshare AUROC [95% CI] | Figshare $\to$ UCI AUROC [95% CI] |
 | :--- | :--- | :--- | :--- |
-| **Raw Unharmonized** | **94.47%** | 0.4878 | 0.4048 |
+| **Raw Unharmonized** | **94.47%** | 0.4878 [0.3598, 0.6095] | 0.4048 [0.3058, 0.5016] |
 | **Per-Source Z-Score** | 82.25% | 0.4753 | 0.5959 |
-| **Quantile Harmonisation** | **61.08%** *(Drops toward 50%)* | 0.4692 | 0.4440 |
+| **Quantile Harmonisation** | **61.08%** *(Drops toward 50%)* | 0.4692 [0.3433, 0.5886] | 0.4440 [0.3551, 0.5332] |
 
 ---
 

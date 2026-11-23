@@ -142,6 +142,32 @@ def run_figshare_transfer_and_harmonisation(uci_df: pd.DataFrame, raw_dir: Path,
     auc_f2u_q = float(roc_auc_score(y_uci, p_uci_q))
     bacc_f2u_q = float(balanced_accuracy_score(y_uci, (p_uci_q >= 0.5).astype(int)))
 
+    # Bootstrap 95% CIs for cross-dataset AUROCs
+    rng = np.random.default_rng(random_state)
+    n_boot = 1000
+
+    # UCI -> Figshare bootstrap
+    boot_u2f_raw, boot_u2f_q = [], []
+    for _ in range(n_boot):
+        b_idx = rng.choice(len(y_fig), size=len(y_fig), replace=True)
+        if len(np.unique(y_fig[b_idx])) >= 2:
+            boot_u2f_raw.append(roc_auc_score(y_fig[b_idx], p_fig_raw[b_idx]))
+            boot_u2f_q.append(roc_auc_score(y_fig[b_idx], p_fig_q[b_idx]))
+
+    ci_u2f_raw = [round(float(np.percentile(boot_u2f_raw, 2.5)), 4), round(float(np.percentile(boot_u2f_raw, 97.5)), 4)]
+    ci_u2f_q = [round(float(np.percentile(boot_u2f_q, 2.5)), 4), round(float(np.percentile(boot_u2f_q, 97.5)), 4)]
+
+    # Figshare -> UCI bootstrap
+    boot_f2u_raw, boot_f2u_q = [], []
+    for _ in range(n_boot):
+        b_idx = rng.choice(len(y_uci), size=len(y_uci), replace=True)
+        if len(np.unique(y_uci[b_idx])) >= 2:
+            boot_f2u_raw.append(roc_auc_score(y_uci[b_idx], p_uci_raw[b_idx]))
+            boot_f2u_q.append(roc_auc_score(y_uci[b_idx], p_uci_q[b_idx]))
+
+    ci_f2u_raw = [round(float(np.percentile(boot_f2u_raw, 2.5)), 4), round(float(np.percentile(boot_f2u_raw, 97.5)), 4)]
+    ci_f2u_q = [round(float(np.percentile(boot_f2u_q, 2.5)), 4), round(float(np.percentile(boot_f2u_q, 97.5)), 4)]
+
     # 4. Source Classifier (UCI vs Figshare)
     n_match = min(len(X_uci), len(X_fig))
     X_src_raw = np.vstack([X_uci[:n_match], X_fig[:n_match]])
@@ -163,16 +189,16 @@ def run_figshare_transfer_and_harmonisation(uci_df: pd.DataFrame, raw_dir: Path,
         "n_uci_samples": len(X_uci),
         "n_figshare_samples": len(X_fig),
         "raw_transfer": {
-            "uci_to_figshare": {"auroc": round(auc_u2f_raw, 4), "balanced_accuracy": round(bacc_u2f_raw, 4)},
-            "figshare_to_uci": {"auroc": round(auc_f2u_raw, 4), "balanced_accuracy": round(bacc_f2u_raw, 4)}
+            "uci_to_figshare": {"auroc": round(auc_u2f_raw, 4), "bootstrap_ci_95": ci_u2f_raw, "balanced_accuracy": round(bacc_u2f_raw, 4)},
+            "figshare_to_uci": {"auroc": round(auc_f2u_raw, 4), "bootstrap_ci_95": ci_f2u_raw, "balanced_accuracy": round(bacc_f2u_raw, 4)}
         },
         "zscore_normalized_transfer": {
             "uci_to_figshare": {"auroc": round(auc_u2f_z, 4), "balanced_accuracy": round(bacc_u2f_z, 4)},
             "figshare_to_uci": {"auroc": round(auc_f2u_z, 4), "balanced_accuracy": round(bacc_f2u_z, 4)}
         },
         "quantile_harmonized_transfer": {
-            "uci_to_figshare": {"auroc": round(auc_u2f_q, 4), "balanced_accuracy": round(bacc_u2f_q, 4)},
-            "figshare_to_uci": {"auroc": round(auc_f2u_q, 4), "balanced_accuracy": round(bacc_f2u_q, 4)}
+            "uci_to_figshare": {"auroc": round(auc_u2f_q, 4), "bootstrap_ci_95": ci_u2f_q, "balanced_accuracy": round(bacc_u2f_q, 4)},
+            "figshare_to_uci": {"auroc": round(auc_f2u_q, 4), "bootstrap_ci_95": ci_f2u_q, "balanced_accuracy": round(bacc_f2u_q, 4)}
         },
         "source_classifier_uci_vs_figshare": {
             "raw_accuracy": round(float(np.mean(accs_raw)), 4),
@@ -359,10 +385,18 @@ def main():
         "dataset": "UCI 174 Parkinsons Voice Screening",
         "n_samples": len(uci_df),
         "n_subjects": int(uci_df["subject_id"].nunique()),
-        "validation_strategy": "Subject-Wise GroupKFold (k=5)",
-        "optimal_threshold": screening_cv_results["optimal_threshold"],
-        "metrics_at_optimal_threshold": screening_cv_results["metrics_optimal_threshold"],
+        "validation_strategy": "Subject-Wise GroupKFold (k=5) with Nested Threshold Selection",
+        "dataset_demographics": screening_cv_results["dataset_demographics"],
+        "nested_thresholds_per_fold": screening_cv_results["nested_thresholds_per_fold"],
+        "mean_nested_threshold": screening_cv_results["mean_nested_threshold"],
+        "metrics_at_nested_threshold": screening_cv_results["metrics_nested_threshold"],
+        "bootstrap_ci_95_nested_threshold": screening_cv_results["metrics_nested_threshold_bootstrap_ci_95"],
         "metrics_at_default_threshold": screening_cv_results["metrics_default_threshold_0_5"],
+        "bootstrap_ci_95_default_threshold": screening_cv_results["metrics_default_threshold_bootstrap_ci_95"],
+        "optimal_threshold": screening_cv_results["mean_nested_threshold"],
+        "metrics_at_optimal_threshold": screening_cv_results["metrics_nested_threshold"],
+        "legacy_pooled_optimal_threshold": screening_cv_results["legacy_pooled_optimal_threshold"],
+        "legacy_metrics_pooled_threshold": screening_cv_results["legacy_metrics_pooled_threshold"],
         "brier_score_raw": screening_cv_results["raw_uncalibrated_brier"],
         "brier_score_calibrated": screening_cv_results["calibrated_brier"],
         "audio_extractor_extended_comparison": extended_comparison,

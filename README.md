@@ -164,12 +164,16 @@ All metrics below are generated directly by reproducible code with fixed random 
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | 🔒 **Persistence Baseline** *(Ceiling)* | $0.112 \pm 0.012$ | $0.716 \pm 0.129$ | $0.991$ | $0.994$ | $[0.10, 0.12]$ |
 | 📈 **Linear Extrapolation** | $0.732 \pm 0.168$ | $1.444 \pm 0.320$ | $0.963$ | $0.971$ | $[0.69, 0.77]$ |
-| 🏛️ **Linear Mixed Effects (LMM)** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
+| 🏛️ **Linear Mixed Effects (LMM)†** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
 | 📊 **Mean Baseline** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
 | ⚡ **LightGBM Regressor** | **$7.216 \pm 1.151$** | $8.480 \pm 0.995$ | $-0.273$ | $0.152$ | $[7.02, 7.42]$ |
 | 🌲 **Random Forest Regressor** | $7.268 \pm 1.242$ | $8.866 \pm 1.169$ | $-0.410$ | $0.197$ | $[7.06, 7.47]$ |
 | 📐 **Ridge Regression CV** | $7.676 \pm 1.679$ | $9.105 \pm 2.116$ | $-0.450$ | $0.161$ | $[7.46, 7.89]$ |
 | 🔗 **ElasticNet CV** | $7.661 \pm 1.395$ | $8.982 \pm 1.510$ | $-0.405$ | $-0.015$ | $[7.45, 7.87]$ |
+
+> [!NOTE]
+> **† Note on LMM Equivalence to Training Mean:**  
+> On unseen test subjects in subject-wise CV, subject-specific random intercepts and slopes cannot be estimated. Predictions evaluate strictly via population fixed effects ($\hat{\boldsymbol{\beta}} \cdot \mathbf{x}_{\text{test}}$). Because individual baseline severity offsets dominate total variance (between-subject random intercept variance $= 42.20$) while voice perturbation fixed effects are negligible, population fixed-effect predictions on unseen subjects collapse to the training mean (MAE 7.111 vs Mean baseline 7.110). See [`docs/methods.md`](docs/methods.md) §5.
 
 > [!IMPORTANT]
 > **Framing Persistence as an Information-Advantaged Ceiling, Not a Competitor:**  
@@ -218,17 +222,25 @@ All metrics below are generated directly by reproducible code with fixed random 
 | **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
 | **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
 
-#### 4.5 Multi-Horizon Prognostic Sensitivity ($H = 7$ to $56$ Days)
+> [!WARNING]
+> **Clinical Utility Caveat on Conformal Interval Width:**  
+> While Jackknife+ cross-conformal prediction provides finite-sample coverage guarantees ($\ge 92.96\%$ in every held-out fold), the resulting mean interval width of **~40.0 UPDRS points** on a 0–108 motor scale is clinically uninformative for daily outpatient titration. This width reflects extreme between-patient baseline severity offsets rather than model error, confirming that personalized baseline calibration is essential.
+
+#### 4.5 Multi-Horizon Prognostic Sensitivity ($H = 7$ to $56$ Days, Predicting $\Delta \text{motor\_UPDRS}$)
 *Evaluating error growth across increasing prognostic horizons.*
 
 | Forecast Horizon ($H$) | Sample Pairs | Zero-Change MAE | Per-Subject Trend MAE | Time-Only MAE | Voice + Time MAE |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
-| **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
-| **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
-| **$H = 28$ Days** | 4,981 | **1.299** | 1.424 | 7.156 | 7.413 |
-| **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
-| **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
+| **$H = 7$ Days** | 5,799 | **0.326** | 0.234 | 0.344 | 0.337 |
+| **$H = 14$ Days** | 5,414 | **0.663** | 0.457 | 0.691 | 0.689 |
+| **$H = 21$ Days** | 5,199 | **0.989** | 0.702 | 1.015 | 1.016 |
+| **$H = 28$ Days** | 4,981 | **1.299** | 0.966 | 1.369 | 1.338 |
+| **$H = 42$ Days** | 4,489 | **1.882** | 1.530 | 1.945 | 1.929 |
+| **$H = 56$ Days** | 4,068 | **2.398** | 2.160 | 2.467 | 2.469 |
+
+> [!NOTE]
+> **Honest Prognostic Finding:**  
+> When models are trained directly on future symptom change ($\Delta \text{motor\_UPDRS} = y_{t+H} - y_t$), error scales gracefully with horizon length. However, the machine learning models (Voice+Time MAE 1.338 at $H=28$d) still lose to the naive Zero-Change persistence baseline (MAE 1.299) and Per-Subject Trend (MAE 0.966). Negative results are reported faithfully.
 
 #### 4.6 Demographic Subgroup Analysis (Sex & Age Stratification)
 
@@ -245,20 +257,20 @@ All metrics below are generated directly by reproducible code with fixed random 
 ---
 
 ### 4.7 Track B: Voice Screening Classifier (UCI 174, 32 Subjects)
-*Evaluated under strict Subject-Wise GroupKFold ($k=5$) with Platt probability calibration.*
+*Evaluated under strict Subject-Wise GroupKFold ($k=5$) with Platt calibration and Nested Threshold Optimization.*
 
-| Evaluation Metric | Optimal Decision Threshold ($\theta = 0.64$) | Default Decision Threshold ($\theta = 0.50$) |
+| Evaluation Metric | Nested Decision Threshold ($\theta \approx 0.68$) | Default Decision Threshold ($\theta = 0.50$) |
 | :--- | :---: | :---: |
-| **AUROC** | **0.5346** | 0.5346 |
-| **PR-AUC** | **0.7809** | 0.7809 |
-| **Balanced Accuracy** | **56.1%** | 52.2% |
-| **Sensitivity (Recall)** | **76.9%** | 87.8% |
-| **Specificity** | **35.4%** | 16.7% |
+| **AUROC** | **0.5346** [0.295, 0.780] *(Chance = 0.50)* | 0.5346 [0.295, 0.780] |
+| **PR-AUC** | **0.7809** *(PD Prev = 75.4% samples, 75.0% subjs)* | 0.7809 *(Baseline = 0.754)* |
+| **Balanced Accuracy** | **53.7%** [38.3%, 73.0%] | 52.2% [42.2%, 67.2%] |
+| **Sensitivity (Recall)** | **78.2%** [62.5%, 91.6%] | 87.8% [77.3%, 96.3%] |
+| **Specificity** | **29.2%** [0.0%, 66.7%] | 16.7% [0.0%, 44.5%] |
 | **Brier Score** | **0.2134** (Platt Calibrated) | 0.2583 (Uncalibrated) |
 
 > [!WARNING]
 > **Resolving the Legacy 93.2% Accuracy Illusion:**  
-> The legacy Colab export (`neuro_vox_1.py`) claimed 93.2% accuracy by using unstratified random train/test splits. Because each patient provided 6–7 recordings, the model memorized individual vocal tracts across splits. Under honest subject-grouped cross-validation (`GroupKFold`), real-world screening accuracy is **56.1%**.
+> The legacy Colab export (`neuro_vox_1.py`) claimed 93.2% accuracy by using unstratified random train/test splits. Because each patient provided 6–7 recordings, the model memorized individual vocal tracts across splits. Under honest subject-grouped cross-validation (`GroupKFold`) with nested threshold selection, real-world screening balanced accuracy is **53.7%** (with subject-level 95% CI spanning $[38.3\%, 73.0\%]$, crossing the 50% random chance line).
 
 ---
 
@@ -269,7 +281,10 @@ All metrics below are generated directly by reproducible code with fixed random 
 
 #### 4.8 Acoustic Confounder Experiment & Quantile Harmonisation
 * An auxiliary classifier trained to distinguish sound-booth recordings (UCI 174) from home telemonitoring microphones (UCI 189) achieves **67.18% accuracy** using acoustic perturbation features alone.
-* In cross-dataset transfer (UCI to Figshare, $N=81$), unharmonized models achieve **AUROC < 0.50**, while an unharmonized RF classifies recording source with **94.47% accuracy**.
+* In cross-dataset transfer (UCI 174 to Figshare, $N=81$):
+  - **Raw Unharmonized Transfer:** AUROC = **0.4878** [95% CI: 0.3598, 0.6095]
+  - **Quantile Harmonized Transfer:** AUROC = **0.4692** [95% CI: 0.3433, 0.5886]
+  - An unharmonized RF classifies recording source (UCI vs. Figshare) with **94.47% accuracy**.
 * Non-linear quantile harmonisation reduces source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), successfully neutralizing hardware confounding.
 
 #### 4.9 Microphone Distortion & Noise Sensitivity Simulation

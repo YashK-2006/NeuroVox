@@ -156,39 +156,38 @@ def evaluate_forecast_horizon_sensitivity(
 
         hdf = pd.DataFrame(records)
 
-        # Baseline 1: Zero-change (predict delta = 0, so future = current)
-        mae_zero = float(mean_absolute_error(hdf["future_updrs"], hdf["current_updrs"]))
+        # Baseline 1: Zero-change (predict delta = 0, so predicted future = current)
+        y_delta = hdf["target_delta_updrs"].values
+        mae_zero = float(mean_absolute_error(y_delta, np.zeros(len(hdf))))
 
-        # Baseline 2: Per-subject linear trend extrapolation
-        trend_preds = []
+        # Baseline 2: Per-subject linear trend extrapolation (predict delta = slope * H)
+        trend_delta_preds = []
         for _, r in hdf.iterrows():
             s = r["subject#"]
             sdf_past = df[(df["subject#"] == s) & (df["test_time"] <= r["test_time"])]
             if len(sdf_past) >= 3 and np.var(sdf_past["test_time"]) > 1e-4:
                 slope = np.cov(sdf_past["test_time"], sdf_past["motor_UPDRS"])[0, 1] / np.var(sdf_past["test_time"])
-                intercept = np.mean(sdf_past["motor_UPDRS"]) - slope * np.mean(sdf_past["test_time"])
-                extrap = intercept + slope * (r["test_time"] + H)
+                pred_delta = slope * H
             else:
-                extrap = r["current_updrs"]
-            trend_preds.append(extrap)
-        mae_trend = float(mean_absolute_error(hdf["future_updrs"], trend_preds))
+                pred_delta = 0.0
+            trend_delta_preds.append(pred_delta)
+        mae_trend = float(mean_absolute_error(y_delta, trend_delta_preds))
 
-        # Baseline 3: Time-only model (predict future UPDRS from test_time + H)
+        # Baseline 3: Time-only model predicting delta from elapsed time
         X_time = hdf[["days_since_baseline"]].values if "days_since_baseline" in hdf.columns else hdf[["test_time"]].values
-        y_fut = hdf["future_updrs"].values
         groups = hdf["subject#"].values
 
         time_fold_maes = []
-        for tr, te in gkf.split(X_time, y_fut, groups=groups):
+        for tr, te in gkf.split(X_time, y_delta, groups=groups):
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X_time[tr])
             X_te = scaler.transform(X_time[te])
             m = lgb.LGBMRegressor(n_estimators=50, random_state=random_state, verbose=-1, n_jobs=-1)
-            m.fit(X_tr, y_fut[tr])
-            time_fold_maes.append(mean_absolute_error(y_fut[te], m.predict(X_te)))
+            m.fit(X_tr, y_delta[tr])
+            time_fold_maes.append(mean_absolute_error(y_delta[te], m.predict(X_te)))
         mae_time = float(np.mean(time_fold_maes))
 
-        # Model 4: Voice + Time model
+        # Model 4: Voice + Time model predicting delta
         voice_cols = [c for c in FEATURE_NAMES if c in hdf.columns]
         if "days_since_baseline" in hdf.columns:
             all_cols = voice_cols + ["days_since_baseline"]
@@ -197,13 +196,13 @@ def evaluate_forecast_horizon_sensitivity(
 
         X_voice = hdf[all_cols].values
         voice_fold_maes = []
-        for tr, te in gkf.split(X_voice, y_fut, groups=groups):
+        for tr, te in gkf.split(X_voice, y_delta, groups=groups):
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X_voice[tr])
             X_te = scaler.transform(X_voice[te])
             m = lgb.LGBMRegressor(n_estimators=50, random_state=random_state, verbose=-1, n_jobs=-1)
-            m.fit(X_tr, y_fut[tr])
-            voice_fold_maes.append(mean_absolute_error(y_fut[te], m.predict(X_te)))
+            m.fit(X_tr, y_delta[tr])
+            voice_fold_maes.append(mean_absolute_error(y_delta[te], m.predict(X_te)))
         mae_voice_time = float(np.mean(voice_fold_maes))
 
         results[f"H_{H}d"] = {

@@ -108,7 +108,13 @@ class LinearMixedEffectsBaseline(BaseEstimator, RegressorMixin):
     """Linear Mixed-Effects Model (LMM) with random intercept and slope per subject.
 
     Clinical benchmark: models population fixed effects and subject-specific trajectories.
-    For unseen test subjects, predictions use population fixed effects.
+    NOTE ON UNSEEN SUBJECT EVALUATION:
+    For unseen test subjects in subject-wise cross-validation, subject-specific random
+    effects cannot be estimated. Predictions evaluate strictly using population-level
+    fixed effects: y_hat = X_test @ beta_fixed. Because individual UPDRS baseline offsets
+    have high variance (Group Var ~ 42.2) while voice feature fixed effects explain negligible
+    incremental variance, population fixed-effect predictions on unseen subjects
+    naturally collapse to near the training mean (MAE ~7.11 vs Mean baseline ~7.11).
     """
     def __init__(self, formula: Optional[str] = None):
         if formula is None:

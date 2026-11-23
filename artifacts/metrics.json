@@ -565,16 +565,50 @@
     "dataset": "UCI 174 Parkinsons Voice Screening",
     "n_samples": 195,
     "n_subjects": 32,
-    "validation_strategy": "Subject-Wise GroupKFold (k=5)",
-    "optimal_threshold": 0.64,
-    "metrics_at_optimal_threshold": {
-      "accuracy": 0.6667,
-      "balanced_accuracy": 0.5614,
-      "sensitivity": 0.7687,
-      "specificity": 0.3542,
+    "validation_strategy": "Subject-Wise GroupKFold (k=5) with Nested Threshold Selection",
+    "dataset_demographics": {
+      "n_subjects_total": 32,
+      "n_subjects_pd": 24,
+      "pd_prevalence_by_subjects": 0.75,
+      "n_samples_total": 195,
+      "n_samples_pd": 147,
+      "pd_prevalence_by_samples": 0.7538,
+      "auroc_chance_baseline": 0.5
+    },
+    "nested_thresholds_per_fold": [
+      0.59,
+      0.75,
+      0.52,
+      0.74,
+      0.78
+    ],
+    "mean_nested_threshold": 0.676,
+    "metrics_at_nested_threshold": {
+      "accuracy": 0.6615,
+      "balanced_accuracy": 0.537,
+      "sensitivity": 0.7823,
+      "specificity": 0.2917,
       "auroc": 0.5346,
       "pr_auc": 0.7809,
       "brier_score": 0.2134
+    },
+    "bootstrap_ci_95_nested_threshold": {
+      "auroc": [
+        0.2947,
+        0.7803
+      ],
+      "balanced_accuracy": [
+        0.3831,
+        0.7299
+      ],
+      "sensitivity": [
+        0.625,
+        0.9156
+      ],
+      "specificity": [
+        0.0,
+        0.6667
+      ]
     },
     "metrics_at_default_threshold": {
       "accuracy": 0.7026,
@@ -585,32 +619,70 @@
       "pr_auc": 0.7809,
       "brier_score": 0.2134
     },
+    "bootstrap_ci_95_default_threshold": {
+      "auroc": [
+        0.2947,
+        0.7803
+      ],
+      "balanced_accuracy": [
+        0.4218,
+        0.672
+      ],
+      "sensitivity": [
+        0.7733,
+        0.963
+      ],
+      "specificity": [
+        0.0,
+        0.4448
+      ]
+    },
+    "optimal_threshold": 0.676,
+    "metrics_at_optimal_threshold": {
+      "accuracy": 0.6615,
+      "balanced_accuracy": 0.537,
+      "sensitivity": 0.7823,
+      "specificity": 0.2917,
+      "auroc": 0.5346,
+      "pr_auc": 0.7809,
+      "brier_score": 0.2134
+    },
+    "legacy_pooled_optimal_threshold": 0.64,
+    "legacy_metrics_pooled_threshold": {
+      "accuracy": 0.6667,
+      "balanced_accuracy": 0.5614,
+      "sensitivity": 0.7687,
+      "specificity": 0.3542,
+      "auroc": 0.5346,
+      "pr_auc": 0.7809,
+      "brier_score": 0.2134
+    },
     "brier_score_raw": 0.2583,
     "brier_score_calibrated": 0.2134,
     "audio_extractor_extended_comparison": {
       "base_16_mdvp": {
-        "optimal_threshold": 0.71,
+        "optimal_threshold": 0.55,
         "auroc": 0.5286,
         "pr_auc": 0.7685,
-        "balanced_accuracy": 0.5961,
-        "sensitivity": 0.7755,
-        "specificity": 0.4167,
+        "balanced_accuracy": 0.5406,
+        "sensitivity": 0.7687,
+        "specificity": 0.3125,
         "brier_score": 0.2003
       },
       "extended_43_features": {
         "features_description": "16 MDVP + CPPS + 13 MFCCs + 13 Delta MFCCs",
-        "optimal_threshold": 0.7,
+        "optimal_threshold": 0.592,
         "auroc": 0.5446,
         "pr_auc": 0.7676,
-        "balanced_accuracy": 0.6133,
-        "sensitivity": 0.7891,
-        "specificity": 0.4375,
+        "balanced_accuracy": 0.5757,
+        "sensitivity": 0.7347,
+        "specificity": 0.4167,
         "brier_score": 0.1959
       },
       "delta_improvement": {
         "auroc": 0.016,
         "pr_auc": -0.0009,
-        "balanced_accuracy": 0.0172
+        "balanced_accuracy": 0.0351
       }
     },
     "microphone_robustness_test": {
@@ -935,10 +1007,18 @@
         "raw_transfer": {
           "uci_to_figshare": {
             "auroc": 0.4878,
+            "bootstrap_ci_95": [
+              0.3598,
+              0.6095
+            ],
             "balanced_accuracy": 0.4494
           },
           "figshare_to_uci": {
             "auroc": 0.4048,
+            "bootstrap_ci_95": [
+              0.3058,
+              0.5016
+            ],
             "balanced_accuracy": 0.4537
           }
         },
@@ -955,10 +1035,18 @@
         "quantile_harmonized_transfer": {
           "uci_to_figshare": {
             "auroc": 0.4692,
+            "bootstrap_ci_95": [
+              0.3433,
+              0.5886
+            ],
             "balanced_accuracy": 0.4735
           },
           "figshare_to_uci": {
             "auroc": 0.444,
+            "bootstrap_ci_95": [
+              0.3504,
+              0.5446
+            ],
             "balanced_accuracy": 0.442
           }
         },
@@ -1579,49 +1667,49 @@
         "horizon_days": 7,
         "n_pairs": 5799,
         "mae_zero_change": 0.326,
-        "mae_per_subject_trend": 0.819,
-        "mae_time_only": 7.221,
-        "mae_voice_and_time": 7.364
+        "mae_per_subject_trend": 0.234,
+        "mae_time_only": 0.344,
+        "mae_voice_and_time": 0.337
       },
       "H_14d": {
         "horizon_days": 14,
         "n_pairs": 5414,
         "mae_zero_change": 0.663,
-        "mae_per_subject_trend": 1.008,
-        "mae_time_only": 7.134,
-        "mae_voice_and_time": 7.351
+        "mae_per_subject_trend": 0.457,
+        "mae_time_only": 0.691,
+        "mae_voice_and_time": 0.689
       },
       "H_21d": {
         "horizon_days": 21,
         "n_pairs": 5199,
         "mae_zero_change": 0.989,
-        "mae_per_subject_trend": 1.208,
-        "mae_time_only": 7.112,
-        "mae_voice_and_time": 7.284
+        "mae_per_subject_trend": 0.702,
+        "mae_time_only": 1.015,
+        "mae_voice_and_time": 1.016
       },
       "H_28d": {
         "horizon_days": 28,
         "n_pairs": 4981,
         "mae_zero_change": 1.299,
-        "mae_per_subject_trend": 1.424,
-        "mae_time_only": 7.156,
-        "mae_voice_and_time": 7.413
+        "mae_per_subject_trend": 0.966,
+        "mae_time_only": 1.369,
+        "mae_voice_and_time": 1.338
       },
       "H_42d": {
         "horizon_days": 42,
         "n_pairs": 4489,
         "mae_zero_change": 1.882,
-        "mae_per_subject_trend": 1.882,
-        "mae_time_only": 7.524,
-        "mae_voice_and_time": 7.459
+        "mae_per_subject_trend": 1.53,
+        "mae_time_only": 1.945,
+        "mae_voice_and_time": 1.929
       },
       "H_56d": {
         "horizon_days": 56,
         "n_pairs": 4068,
         "mae_zero_change": 2.398,
-        "mae_per_subject_trend": 2.417,
-        "mae_time_only": 7.178,
-        "mae_voice_and_time": 7.579
+        "mae_per_subject_trend": 2.16,
+        "mae_time_only": 2.467,
+        "mae_voice_and_time": 2.469
       }
     },
     "baseline_window_lengths": {

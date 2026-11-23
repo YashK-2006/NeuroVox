@@ -89,12 +89,15 @@ def evaluate_screening_subject_wise_cv(
 
     oof_probs_raw = np.zeros(len(df), dtype=np.float64)
     oof_probs_calibrated = np.zeros(len(df), dtype=np.float64)
+    oof_preds_nested = np.zeros(len(df), dtype=int)
+    fold_thresholds = []
 
     fold_metrics = []
 
     for fold, (train_idx, test_idx) in enumerate(gkf.split(X, y, groups=groups)):
         X_tr, y_tr = X[train_idx], y[train_idx]
         X_te, y_te = X[test_idx], y[test_idx]
+        g_tr = groups[train_idx]
 
         # Base pipeline with SMOTE strictly inside training folds
         pipe = build_screening_pipeline(use_smote=True, random_state=random_state)
@@ -102,44 +105,111 @@ def evaluate_screening_subject_wise_cv(
         raw_prob = pipe.predict_proba(X_te)[:, 1]
         oof_probs_raw[test_idx] = raw_prob
 
-        # Calibrated pipeline (isotonic on internal CV)
+        # Calibrated pipeline (isotonic/sigmoid on internal CV)
         calibrated_pipe = CalibratedClassifierCV(pipe, method="sigmoid", cv=3)
         calibrated_pipe.fit(X_tr, y_tr)
         cal_prob = calibrated_pipe.predict_proba(X_te)[:, 1]
         oof_probs_calibrated[test_idx] = cal_prob
 
+        # Nested CV for threshold: inner 3-fold GroupKFold strictly within train subjects
+        gkf_inner = GroupKFold(n_splits=3)
+        inner_oof_probs = np.zeros(len(train_idx))
+        for in_tr, in_val in gkf_inner.split(X_tr, y_tr, groups=g_tr):
+            in_pipe = build_screening_pipeline(use_smote=True, random_state=random_state)
+            in_cal = CalibratedClassifierCV(in_pipe, method="sigmoid", cv=2)
+            in_cal.fit(X_tr[in_tr], y_tr[in_tr])
+            inner_oof_probs[in_val] = in_cal.predict_proba(X_tr[in_val])[:, 1]
+
+        th_fold, _ = find_optimal_threshold(y_tr, inner_oof_probs, criterion="balanced_accuracy")
+        fold_thresholds.append(round(float(th_fold), 3))
+        oof_preds_nested[test_idx] = (cal_prob >= th_fold).astype(int)
+
         # Fold metrics
         auroc = roc_auc_score(y_te, cal_prob) if len(np.unique(y_te)) > 1 else 0.5
-        fold_metrics.append({"fold": fold + 1, "auroc": auroc})
+        fold_metrics.append({"fold": fold + 1, "auroc": auroc, "selected_threshold": round(float(th_fold), 3)})
 
-    # Pick decision threshold strictly on OOF validation probabilities
-    best_thresh, best_bal_acc = find_optimal_threshold(
+    # Legacy pooled threshold (for comparison and documentation of optimistic bias)
+    best_thresh_pooled, _ = find_optimal_threshold(
         y, oof_probs_calibrated, criterion="balanced_accuracy"
     )
 
     y_pred_default = (oof_probs_calibrated >= 0.50).astype(int)
-    y_pred_opt = (oof_probs_calibrated >= best_thresh).astype(int)
+    y_pred_pooled = (oof_probs_calibrated >= best_thresh_pooled).astype(int)
 
-    def get_summary(preds: np.ndarray, probs: np.ndarray) -> Dict[str, float]:
-        tp = int(np.sum((preds == 1) & (y == 1)))
-        tn = int(np.sum((preds == 0) & (y == 0)))
-        fp = int(np.sum((preds == 1) & (y == 0)))
-        fn = int(np.sum((preds == 0) & (y == 1)))
+    def get_summary(y_true: np.ndarray, preds: np.ndarray, probs: np.ndarray) -> Dict[str, float]:
+        tp = int(np.sum((preds == 1) & (y_true == 1)))
+        tn = int(np.sum((preds == 0) & (y_true == 0)))
+        fp = int(np.sum((preds == 1) & (y_true == 0)))
+        fn = int(np.sum((preds == 0) & (y_true == 1)))
         return {
-            "accuracy": round(float((tp + tn) / len(y)), 4),
-            "balanced_accuracy": round(float(balanced_accuracy_score(y, preds)), 4),
+            "accuracy": round(float((tp + tn) / len(y_true)), 4),
+            "balanced_accuracy": round(float(balanced_accuracy_score(y_true, preds)), 4),
             "sensitivity": round(float(tp / max(1, tp + fn)), 4),
             "specificity": round(float(tn / max(1, tn + fp)), 4),
-            "auroc": round(float(roc_auc_score(y, probs)), 4),
-            "pr_auc": round(float(average_precision_score(y, probs)), 4),
-            "brier_score": round(float(brier_score_loss(y, probs)), 4)
+            "auroc": round(float(roc_auc_score(y_true, probs)), 4),
+            "pr_auc": round(float(average_precision_score(y_true, probs)), 4),
+            "brier_score": round(float(brier_score_loss(y_true, probs)), 4)
         }
 
+    # Subject-level bootstrap 95% CIs
+    rng = np.random.default_rng(random_state)
+    unique_subjs = np.unique(groups)
+    n_subjs = len(unique_subjs)
+    n_boot = 1000
+
+    boot_default = {"auroc": [], "balanced_accuracy": [], "sensitivity": [], "specificity": []}
+    boot_nested = {"auroc": [], "balanced_accuracy": [], "sensitivity": [], "specificity": []}
+
+    for _ in range(n_boot):
+        boot_subjs = rng.choice(unique_subjs, size=n_subjs, replace=True)
+        boot_idx = []
+        for s in boot_subjs:
+            boot_idx.extend(np.where(groups == s)[0])
+        boot_idx = np.array(boot_idx)
+
+        y_b = y[boot_idx]
+        if len(np.unique(y_b)) < 2:
+            continue
+
+        probs_b = oof_probs_calibrated[boot_idx]
+        p_def_b = y_pred_default[boot_idx]
+        p_nest_b = oof_preds_nested[boot_idx]
+
+        m_d = get_summary(y_b, p_def_b, probs_b)
+        m_n = get_summary(y_b, p_nest_b, probs_b)
+
+        for k in ["auroc", "balanced_accuracy", "sensitivity", "specificity"]:
+            boot_default[k].append(m_d[k])
+            boot_nested[k].append(m_n[k])
+
+    ci_default = {k: [round(float(np.percentile(v, 2.5)), 4), round(float(np.percentile(v, 97.5)), 4)] for k, v in boot_default.items()}
+    ci_nested = {k: [round(float(np.percentile(v, 2.5)), 4), round(float(np.percentile(v, 97.5)), 4)] for k, v in boot_nested.items()}
+
+    subj_status = df.groupby(subject_col)[target_col].first()
+    pd_subjs = int((subj_status == 1).sum())
+    total_subjs = len(subj_status)
+
     return {
+        "dataset_demographics": {
+            "n_subjects_total": total_subjs,
+            "n_subjects_pd": pd_subjs,
+            "pd_prevalence_by_subjects": round(float(pd_subjs / total_subjs), 4),
+            "n_samples_total": len(df),
+            "n_samples_pd": int(np.sum(y == 1)),
+            "pd_prevalence_by_samples": round(float(np.mean(y == 1)), 4),
+            "auroc_chance_baseline": 0.50
+        },
         "oof_probabilities_calibrated": oof_probs_calibrated.tolist(),
-        "optimal_threshold": round(best_thresh, 3),
-        "metrics_default_threshold_0_5": get_summary(y_pred_default, oof_probs_calibrated),
-        "metrics_optimal_threshold": get_summary(y_pred_opt, oof_probs_calibrated),
+        "nested_thresholds_per_fold": fold_thresholds,
+        "mean_nested_threshold": round(float(np.mean(fold_thresholds)), 3),
+        "optimal_threshold": round(float(np.mean(fold_thresholds)), 3),
+        "metrics_optimal_threshold": get_summary(y, oof_preds_nested, oof_probs_calibrated),
+        "metrics_default_threshold_0_5": get_summary(y, y_pred_default, oof_probs_calibrated),
+        "metrics_default_threshold_bootstrap_ci_95": ci_default,
+        "metrics_nested_threshold": get_summary(y, oof_preds_nested, oof_probs_calibrated),
+        "metrics_nested_threshold_bootstrap_ci_95": ci_nested,
+        "legacy_pooled_optimal_threshold": round(float(best_thresh_pooled), 3),
+        "legacy_metrics_pooled_threshold": get_summary(y, y_pred_pooled, oof_probs_calibrated),
         "raw_uncalibrated_brier": round(float(brier_score_loss(y, oof_probs_raw)), 4),
         "calibrated_brier": round(float(brier_score_loss(y, oof_probs_calibrated)), 4),
         "fold_metrics": fold_metrics

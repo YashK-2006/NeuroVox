@@ -343,11 +343,12 @@ train_test_split(df, test_size=0.3)  # Leaks phonations of the same patient into
 ```
 The decision tree does not learn Parkinson's vocal dysarthria; it memorizes the unique vocal tract geometry, baseline pitch ($F_0$), and formants of each human speaker.
 
-#### Rigorous Subject-Wise GroupKFold Evaluation (32 Subjects):
+#### Rigorous Subject-Wise GroupKFold Evaluation (32 Subjects, Nested Threshold):
 When evaluated strictly with zero patient overlap between folds:
-- **AUROC:** **0.5346**
-- **PR-AUC:** **0.7809** (baseline prevalence = 0.754)
-- **Balanced Accuracy:** **56.1%** at optimal threshold $\theta = 0.64$ (Sensitivity = 76.9%, Specificity = 35.4%)
+- **AUROC:** **0.5346** (Subject-level 95% CI: [0.2947, 0.7803], vs 0.50 chance)
+- **PR-AUC:** **0.7809** (Baseline PD prevalence: 75.4% samples, 75.0% subjects)
+- **Balanced Accuracy:** **53.7%** at nested threshold $\theta \approx 0.68$ (95% CI: [38.3%, 73.0%]; Sensitivity = 78.2%, Specificity = 29.2%)
+- **Default Threshold ($\theta = 0.50$):** Balanced Accuracy = **52.2%** (Sensitivity = 87.8%, Specificity = 16.7%)
 - **Brier Score:** Calibrated from 0.2583 down to **0.2134** via Platt scaling.
 
 #### Interpretation:
@@ -494,14 +495,14 @@ Prognostic sensitivity was systematically evaluated over horizons $H \in [7, 14,
 
 | Horizon ($H$) | Sample Pairs | Zero-Change MAE | Per-Subject Trend MAE | Time-Only MAE | Voice + Time MAE |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
-| **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
-| **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
-| **$H = 28$ Days** | 4,981 | **1.299** | 1.424 | 7.156 | 7.413 |
-| **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
-| **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
+| **$H = 7$ Days** | 5,799 | **0.326** | 0.234 | 0.344 | 0.337 |
+| **$H = 14$ Days** | 5,414 | **0.663** | 0.457 | 0.691 | 0.689 |
+| **$H = 21$ Days** | 5,199 | **0.989** | 0.702 | 1.015 | 1.016 |
+| **$H = 28$ Days** | 4,981 | **1.299** | 0.966 | 1.369 | 1.338 |
+| **$H = 42$ Days** | 4,489 | **1.882** | 1.530 | 1.945 | 1.929 |
+| **$H = 56$ Days** | 4,068 | **2.398** | 2.160 | 2.467 | 2.469 |
 
-*Interpretation:* In early Parkinson's disease, motor UPDRS evolves slowly. For near-term forecasts ($H \le 28$d), persistence achieves low error. Over extended horizons ($H \ge 42$d), zero-change error expands toward 2.40 points, where prognostic trajectory models become increasingly necessary.
+*Interpretation:* In early Parkinson's disease, motor UPDRS evolves slowly. When predicting change ($\Delta \text{UPDRS}$), machine learning models (Voice+Time MAE 1.338 at 28d) still lose to the naive Zero-Change persistence baseline (MAE 1.299) and Per-Subject Trend (MAE 0.966). Over extended horizons ($H \ge 42$d), zero-change error expands toward 2.40 points.
 
 ---
 
