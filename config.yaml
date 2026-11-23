@@ -81,3 +81,37 @@ screening:
     pitch_ceiling: 500.0
   decision_threshold: 0.60
   calibration_method: "isotonic"
+
+quality_gates:
+  min_duration_sec: 0.8
+  optimal_min_dur: 3.0
+  optimal_max_dur: 5.0
+  max_duration_sec: 15.0
+  min_sr_warning: 22050
+  min_sr_reject: 16000
+  clipping_warn_threshold: 0.001   # 0.1% of samples
+  clipping_reject_threshold: 0.02  # 2.0% of samples
+  snr_warn_threshold_db: 15.0
+  snr_reject_threshold_db: 6.0
+  min_voiced_fraction_warn: 0.45
+  min_voiced_fraction_reject: 0.20
+  pitch_floor_hz: 75.0
+  pitch_ceiling_hz: 500.0
+
+hardware:  # PENDING HARDWARE — defaults for development only
+  audio:
+    sample_rate: 44100
+    channels: 1
+    bit_depth: 16
+    device_name: "default"            # PENDING HARDWARE: ALSA capture device (e.g., "hw:1,0")
+    gain_db: 0.0                      # PENDING HARDWARE: Hardware pre-amp gain calibrated for 70 dB SPL
+    calibration_factor: 1.0           # PENDING HARDWARE: Microphone sensitivity scalar
+    format: "wav"
+  edge:
+    target_platform: "Raspberry Pi 4 (4GB)"  # PENDING HARDWARE
+    target_os: "Raspberry Pi OS (64-bit)"    # PENDING HARDWARE
+    onnx_opset: 15
+    max_inference_latency_ms: 100
+    max_pipeline_latency_ms: 500
+    max_model_memory_mb: 45.0
+

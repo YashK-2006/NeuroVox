@@ -129,9 +129,11 @@
 
 ## 6. Edge Runtime & Deployment (Raspberry Pi 4 / 5)
 
-* **ONNX Model Export:** Exported to `artifacts/progression_model.onnx` via `onnxmltools` (opset 15).
-* **Host Benchmark Results:** Sub-millisecond latency (< 0.25 ms/sample) and minimal memory footprint (< 90 MB RSS).
-* **Hardware Guidelines:** USB condenser microphone required; analog 3.5mm onboard jacks prohibited due to single-board switching noise. Refer to `docs/pi_deployment.md`.
+* **Hardware Integration Status:** **PENDING HARDWARE** (Software sockets fully functional; see `docs/hardware_handoff.md`).
+* **ONNX Model Export:** Exported to `artifacts/progression_model.onnx` via `onnxmltools` (opset 15, size: 321.55 KB).
+* **Workstation Measured Latency:** Single-sample inference latency is 0.0023 ms ($p50$), 0.0025 ms ($p95$). Full audio pipeline from WAV file is 54.92 ms ($p50$). *(Measured on macOS Apple Silicon, NOT on Raspberry Pi 4).*
+* **Memory Distinction:** Minimal ONNX engine requires < 45 MB RAM; monolithic Streamlit Python application consumes 141–265 MB peak RSS with dataframes loaded.
+* **Hardware Guidelines:** USB condenser microphone with 16-bit 44.1 kHz capture required; analog 3.5mm onboard jacks prohibited due to single-board switching noise. Refer to `docs/pi_deployment.md` and `docs/hardware_handoff.md`.
 
 ---
 

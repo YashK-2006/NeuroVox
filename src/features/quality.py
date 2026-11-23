@@ -11,12 +11,17 @@ Provides standardized pre-inference validation:
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import parselmouth
 from parselmouth.praat import call
 
 from src.utils.logging import get_logger
+
+try:
+    from src.utils.config import load_config
+except ImportError:
+    load_config = None
 
 logger = get_logger("features.quality")
 
@@ -56,17 +61,18 @@ class AudioQualityReport:
 
 def check_audio_quality(
     audio_input: Union[str, Path, parselmouth.Sound],
-    min_duration_sec: float = 0.8,
-    optimal_min_dur: float = 3.0,
-    optimal_max_dur: float = 5.0,
-    max_duration_sec: float = 15.0,
-    min_sr_warning: int = 22050,
-    clipping_warn_threshold: float = 0.001,  # 0.1% of samples
-    clipping_reject_threshold: float = 0.02,  # 2.0% of samples
-    snr_warn_threshold_db: float = 15.0,
-    snr_reject_threshold_db: float = 6.0,
-    min_voiced_fraction_warn: float = 0.45,
-    min_voiced_fraction_reject: float = 0.20,
+    min_duration_sec: Optional[float] = None,
+    optimal_min_dur: Optional[float] = None,
+    optimal_max_dur: Optional[float] = None,
+    max_duration_sec: Optional[float] = None,
+    min_sr_warning: Optional[int] = None,
+    clipping_warn_threshold: Optional[float] = None,
+    clipping_reject_threshold: Optional[float] = None,
+    snr_warn_threshold_db: Optional[float] = None,
+    snr_reject_threshold_db: Optional[float] = None,
+    min_voiced_fraction_warn: Optional[float] = None,
+    min_voiced_fraction_reject: Optional[float] = None,
+    config: Optional[Dict[str, Any]] = None,
 ) -> AudioQualityReport:
     """Analyze audio waveform quality and return a comprehensive validation report.
 
@@ -74,12 +80,39 @@ def check_audio_quality(
     ----------
     audio_input : Union[str, Path, parselmouth.Sound]
         Audio path or parselmouth.Sound instance.
+    config : Optional[Dict[str, Any]]
+        Optional config dictionary containing 'quality_gates'. If omitted, loads config.yaml.
 
     Returns
     -------
     AudioQualityReport
         Validation verdict and detailed acoustic metrics.
     """
+    # Load config defaults if not explicitly passed
+    qg: Dict[str, Any] = {}
+    if config is not None and "quality_gates" in config:
+        qg = config["quality_gates"]
+    elif load_config is not None:
+        try:
+            cfg = load_config()
+            qg = cfg.get("quality_gates", {})
+        except Exception:
+            qg = {}
+
+    min_duration_sec = min_duration_sec if min_duration_sec is not None else qg.get("min_duration_sec", 0.8)
+    optimal_min_dur = optimal_min_dur if optimal_min_dur is not None else qg.get("optimal_min_dur", 3.0)
+    optimal_max_dur = optimal_max_dur if optimal_max_dur is not None else qg.get("optimal_max_dur", 5.0)
+    max_duration_sec = max_duration_sec if max_duration_sec is not None else qg.get("max_duration_sec", 15.0)
+    min_sr_warning = min_sr_warning if min_sr_warning is not None else qg.get("min_sr_warning", 22050)
+    clipping_warn_threshold = clipping_warn_threshold if clipping_warn_threshold is not None else qg.get("clipping_warn_threshold", 0.001)
+    clipping_reject_threshold = clipping_reject_threshold if clipping_reject_threshold is not None else qg.get("clipping_reject_threshold", 0.02)
+    snr_warn_threshold_db = snr_warn_threshold_db if snr_warn_threshold_db is not None else qg.get("snr_warn_threshold_db", 15.0)
+    snr_reject_threshold_db = snr_reject_threshold_db if snr_reject_threshold_db is not None else qg.get("snr_reject_threshold_db", 6.0)
+    min_voiced_fraction_warn = min_voiced_fraction_warn if min_voiced_fraction_warn is not None else qg.get("min_voiced_fraction_warn", 0.45)
+    min_voiced_fraction_reject = min_voiced_fraction_reject if min_voiced_fraction_reject is not None else qg.get("min_voiced_fraction_reject", 0.20)
+    pitch_floor = qg.get("pitch_floor_hz", 75.0)
+    pitch_ceiling = qg.get("pitch_ceiling_hz", 500.0)
+
     if isinstance(audio_input, parselmouth.Sound):
         sound = audio_input
     else:
@@ -148,7 +181,7 @@ def check_audio_quality(
         estimated_snr_db = 0.0
     else:
         try:
-            harmonicity = sound.to_harmonicity(time_step=0.01, minimum_pitch=75.0)
+            harmonicity = sound.to_harmonicity(time_step=0.01, minimum_pitch=pitch_floor)
             valid_hnr = harmonicity.values[harmonicity.values != -200.0]
             if len(valid_hnr) > 0:
                 estimated_snr_db = float(np.mean(valid_hnr))
@@ -168,7 +201,7 @@ def check_audio_quality(
 
     # 5. Voiced frame fraction check via Parselmouth pitch
     try:
-        pitch = sound.to_pitch(pitch_floor=75.0, pitch_ceiling=500.0)
+        pitch = sound.to_pitch(pitch_floor=pitch_floor, pitch_ceiling=pitch_ceiling)
         f0_arr = pitch.selected_array["frequency"]
         total_pitch_frames = len(f0_arr)
         if total_pitch_frames > 0:

@@ -1851,5 +1851,44 @@
         "spearman_rho": 0.08
       }
     }
+  },
+  "edge_hardware_benchmark": {
+    "hardware_status": "MEASURED on host workstation, NOT on Raspberry Pi 4. Raspberry Pi 4 deployment is PENDING HARDWARE.",
+    "measured_platform": {
+      "os_platform": "macOS-27.2.1-arm64-arm-64bit",
+      "processor": "arm",
+      "architecture": "arm64",
+      "python_version": "3.12.16"
+    },
+    "target_edge_platform": {
+      "hardware": "Raspberry Pi 4 Model B (4GB RAM) [PENDING HARDWARE]",
+      "operating_system": "Raspberry Pi OS (64-bit Debian bookworm) [PENDING HARDWARE]",
+      "microphone": "Calibrated USB Condenser Cardioid Mic (16-bit 44.1kHz) [PENDING HARDWARE]"
+    },
+    "onnx_single_sample_inference": {
+      "n_iterations": 10000,
+      "mean_latency_ms": 0.0023,
+      "median_p50_latency_ms": 0.0023,
+      "p95_latency_ms": 0.0025,
+      "p99_latency_ms": 0.0027,
+      "min_latency_ms": 0.0021,
+      "max_latency_ms": 0.0325,
+      "throughput_samples_per_sec": 405532.1
+    },
+    "full_pipeline_from_wav": {
+      "n_iterations": 100,
+      "mean_latency_ms": 52.48,
+      "median_p50_latency_ms": 54.92,
+      "p95_latency_ms": 59.73,
+      "p99_latency_ms": 63.21,
+      "min_latency_ms": 40.25,
+      "max_latency_ms": 64.65
+    },
+    "memory_profile": {
+      "onnx_model_file_size_kb": 321.55,
+      "standalone_model_runtime_estimate_mb": "<45.0 MB (minimal C++/Python ONNX runtime without scientific stack)",
+      "monolithic_python_peak_rss_mb": 141.2,
+      "memory_resolution_explanation": "The documented '<45 MB' edge target refers to the isolated ONNX engine and model weights (321.5 KB) in a lightweight edge kiosk daemon. The higher ~265.5 MB peak RSS represents the full interactive Streamlit application with pandas dataframes, plotting libraries, and scientific stack in memory."
+    }
   }
 }

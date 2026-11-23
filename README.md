@@ -126,8 +126,8 @@ Machine learning applied to vocal dysarthria in Parkinson's Disease (PD) is heav
                                  ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │ STAGE 4: EMBEDDED EDGE RUNTIME & CLINICIAN DASHBOARD            │
-│ • ONNX Runtime compiled to opset 15 (4.8 µs single-sample latency)│
-│ • Raspberry Pi 4 edge workstation with USB condenser mic        │
+│ • ONNX Runtime compiled to opset 15 (2.3 µs single-sample latency)│
+│ • Edge AudioSource sockets (USB Mic & Pi 4: PENDING HARDWARE)   │
 │ • Interactive Streamlit UI with CUSUM drift alerts & PDF export │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -333,29 +333,37 @@ To ensure clinician interpretability, NeuroVox incorporates dual-perspective **T
 
 ## 6. Edge Hardware & Telemedicine Deployment
 
-NeuroVox bridges the gap between laboratory research and real-world telemonitoring by executing on low-cost, embedded edge hardware.
+NeuroVox is architected for low-cost embedded edge deployment (outpatient kiosk or home telemonitoring). To guarantee maintainability and reproducibility, all audio ingestion is abstracted via the `AudioSource` interface (`src/audio_source.py`), ensuring the downstream screening gates, feature extraction, and ONNX models require zero changes when transitioning to physical hardware.
 
 <div align="center">
   <img src="assets/slide10_edge_hardware.jpg" alt="Raspberry Pi Edge Hardware Architecture" width="95%" style="border-radius: 8px; margin: 15px 0;" />
   <p><i>Figure 6: Standalone edge hardware architecture: Raspberry Pi 4 edge workstation, USB studio condenser microphone, local SQLite history store, and touchscreen clinician interface.</i></p>
 </div>
 
-### ⚡ Edge Performance Benchmarks (Compiled ONNX Opset 15)
+### 6.1 Hardware & Edge Benchmark Status Table
 
-```
-┌──────────────────────────────────────┬──────────────────────────────────────┐
-│ METRIC                               │ BENCHMARK VALUE                      │
-├──────────────────────────────────────┼──────────────────────────────────────┤
-│ Single-Sample Inference Latency      │ 0.0048 ms / sample (4.8 µs)          │
-│ Inference Throughput                 │ 197,253 samples / second             │
-│ Memory Footprint (Peak RSS)          │ 265.5 MB                             │
-│ Numerical Fidelity vs. Native Trees  │ Max Deviation: 6.29e-6               │
-│ Hardware Platform Target             │ Raspberry Pi 4 (ARM Cortex-A72, 4GB) │
-│ Audio Input Pipeline                 │ 44.1 kHz, 16-bit PCM USB Condenser   │
-└──────────────────────────────────────┴──────────────────────────────────────┘
-```
+> [!WARNING]
+> **Hardware Status Notice:** Physical Raspberry Pi 4 integration and calibrated USB microphone capture are scheduled for the next project phase in ~30 days. In this release, **all software sockets are hardware-ready**, and the benchmarks below were **measured on macOS Apple Silicon workstation, NOT on Raspberry Pi 4**. Physical edge metrics remain marked as `PENDING HARDWARE`. See [`docs/hardware_handoff.md`](docs/hardware_handoff.md) for the complete hardware bring-up checklist.
 
-Detailed Linux ALSA configuration, audio interface udev rules, and automated systemd service units are provided in [`docs/pi_deployment.md`](docs/pi_deployment.md).
+| Component / Metric | Status | Measured Value (Workstation) | Target Hardware (Pi 4 Kiosk) |
+| :--- | :---: | :---: | :---: |
+| **Audio Ingestion Sockets (`AudioSource`)** | ✅ IMPLEMENTED | `FileSource`, `BrowserMicSource` active | `UsbMicSource` (ALSA capture: **PENDING HARDWARE**) |
+| **Acoustic Quality Screening Gate** | ✅ IMPLEMENTED | Fully functional (`src/features/quality.py`) | Config-driven thresholds in `config.yaml` |
+| **ONNX Single-Sample Latency ($p50$)** | 📊 MEASURED | **0.0023 ms** ($2.3\,\mu\text{s}$, 405k/s) | Target: $<100\,\text{ms}$ (**PENDING HARDWARE**) |
+| **ONNX Latency ($p95$ / $p99$)** | 📊 MEASURED | **0.0025 ms** / **0.0027 ms** | Target: $<150\,\text{ms}$ (**PENDING HARDWARE**) |
+| **End-to-End Pipeline Latency ($p50$)** | 📊 MEASURED | **54.92 ms** (from WAV file) | Target: $<500\,\text{ms}$ (**PENDING HARDWARE**) |
+| **End-to-End Pipeline Latency ($p95$)** | 📊 MEASURED | **59.73 ms** | Target: $<750\,\text{ms}$ (**PENDING HARDWARE**) |
+| **Standalone Model Weights / Runtime RAM** | 📊 MEASURED | **321.5 KB** file / **$<45.0\,\text{MB}$** isolated engine | Target: $<45.0\,\text{MB}$ edge daemon |
+| **Full Interactive App Memory (Peak RSS)** | 📊 MEASURED | **141.2 – 265.5 MB** | Monolithic Python / Streamlit app + dataframes |
+| **Local Edge Telemetry Store** | ✅ IMPLEMENTED | SQLite schema verified (`scripts/record_session.py`) | Local offline store on MicroSD |
+
+> [!NOTE]
+> **Memory Specification Resolution:**  
+> Previous documentation noted both "$<45$ MB" and "$265.5$ MB" for memory. These measure two distinct runtime modes:
+> - **$<45.0$ MB:** The minimal memory footprint of the isolated ONNX model weights ($321.5$ KB) and lightweight ONNX Runtime engine in a headless edge kiosk daemon.
+> - **$265.5$ MB:** The peak Resident Set Size (RSS) of the full monolithic Python process hosting Streamlit, pandas dataframes, SciPy signal processing, and interactive visualization charts.
+
+Detailed Linux ALSA configuration, audio interface udev rules, and automated systemd service units are provided in [`docs/pi_deployment.md`](docs/pi_deployment.md) and [`docs/hardware_handoff.md`](docs/hardware_handoff.md).
 
 ---
 

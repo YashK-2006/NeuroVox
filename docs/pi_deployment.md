@@ -1,5 +1,9 @@
 # Edge Deployment Guide: Raspberry Pi 4 / Raspberry Pi 5
 
+> [!WARNING]
+> **Hardware Status: PENDING HARDWARE**  
+> Physical integration on the Raspberry Pi 4 with a calibrated USB microphone is scheduled in ~30 days. The software architecture (AudioSource interface, quality gates, ONNX runtime) is 100% hardware-ready. For the complete step-by-step physical bring-up, ALSA calibration, and benchmark checklist, see [`docs/hardware_handoff.md`](hardware_handoff.md).
+
 > [!IMPORTANT]
 > **Academic Prototype Notice**: This document outlines deployment of NeuroVox as an experimental edge research prototype for voice biomarker acquisition and low-latency inference. It is **not** certified as a clinical medical device (FDA Class II/CE-MDR) and must not be used for autonomous clinical diagnosis or patient monitoring without clinical oversight.
 
