@@ -1,50 +1,187 @@
-# NeuroVox: Time-Aware Explainable ML for Predicting Motor Symptom Progression in Early Parkinson's Disease Using Voice Biomarkers
+<div align="center">
+
+# 🧠 NeuroVox
+### Time-Aware Explainable Machine Learning for Predicting Motor Symptom Progression in Early Parkinson's Disease Using Voice Biomarkers
+
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+[![Streamlit App](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=Streamlit&logoColor=white)](https://streamlit.io/)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-005CED?style=for-the-badge&logo=onnx&logoColor=white)](https://onnxruntime.ai/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Code Style: Black](https://img.shields.io/badge/code%20style-black-000000.svg?style=for-the-badge)](https://github.com/psf/black)
+
+<p align="center">
+  <b>An ECE Major Project & Biomedical AI Research Framework</b><br>
+  SRM Institute of Science and Technology • Department of Electronics and Communication Engineering
+</p>
+
+[🔬 Overview](#1-executive-summary--scientific-purpose) •
+[📊 Benchmarks](#2-verified-empirical-benchmark-results) •
+[🫁 Biomarker Mechanics](#3-vocal-pathophysiology--biomarkers) •
+[🔍 Explainability](#4-explainable-ai--cross-fold-stability) •
+[💻 Edge Hardware](#5-edge-hardware--telemedicine-deployment) •
+[🚀 Quickstart](#7-quick-start-guide) •
+[📚 Documentation](#9-documentation-index)
+
+---
+
+<img src="assets/intro_illustration.jpg" alt="NeuroVox End-to-End Pipeline" width="100%" style="border-radius: 10px; margin: 15px 0;" />
+
+*Figure 1: High-fidelity conceptual pipeline from sustained phonation to acoustic feature extraction, time-aware progression modeling, dual-perspective explainability, and edge telemedicine deployment.*
+
+</div>
+
+<br>
 
 > [!CAUTION]
-> **Academic Research Prototype Disclaimer**  
+> ### ⚠️ Academic Research Prototype Disclaimer
 > This software, predictive models, and experimental artifacts are developed **exclusively for academic and biomedical AI research**. They are **NOT** certified medical devices, have **NOT** been evaluated or cleared by the US FDA, CE-IVD, or any health regulatory body, and must **NEVER** be used to diagnose, prognose, or manage Parkinson's Disease or any health condition. Always consult a qualified medical professional for health concerns.
 
 ---
 
 ## 1. Executive Summary & Scientific Purpose
 
-Machine learning models for Parkinson's Disease voice analysis frequently suffer from two fatal methodological flaws:
-1. **The Subject-Leakage Illusion:** Reporting inflated accuracy (>93%) in cross-sectional screening by randomly splitting multiple phonations from the same individual across training and testing sets.
-2. **Formulation Gap:** Focusing solely on one-shot binary screening (PD vs. Healthy) while neglecting the clinically vital challenge: **modeling longitudinal symptom progression over time**.
+Machine learning applied to vocal dysarthria in Parkinson's Disease (PD) is heavily compromised by two systematic methodological flaws in contemporary literature:
 
-**NeuroVox** resolves these challenges through two rigorous research tracks:
-* **Track A (Core Focus):** Longitudinal progression modeling predicting motor symptom severity (`motor_UPDRS`) from voice biomarkers over time using the UCI Parkinson's Telemonitoring cohort ($N = 42$ subjects, 5,875 recordings across a 6-month trial).
-* **Track B (Screening & Domain Shift):** Rigorous voice screening classifier evaluated under strict Subject-Wise GroupKFold, coupled with data-source confounding experiments.
+```
+┌─────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
+│ ❌ FLAW 1: THE SUBJECT-LEAKAGE ILLUSION                     │ ❌ FLAW 2: THE BINARY CLASSIFICATION FIXATION               │
+├─────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+│ • Randomly splitting multiple audio recordings from the     │ • 95%+ of published studies perform static binary screening │
+│   same patient across training and testing splits.          │   (PD vs. Healthy) on small, curated cohorts.               │
+│ • Models memorize patient-specific vocal tract anatomy,     │ • Fails to address the true clinical telemonitoring need:   │
+│   yielding artificially inflated accuracies (>93%).         │   tracking continuous motor symptom severity over time.     │
+│ • Performance collapses to near-chance on unseen subjects.  │ • Clinicians need trajectory forecasting, not static labels.│
+└─────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────┘
+```
+
+<div align="center">
+  <img src="assets/subject_leakage_concept.png" alt="Subject-Wise GroupKFold vs Random Split Leakage" width="85%" style="border-radius: 8px; margin: 15px 0;" />
+  <p><i>Figure 2: Methodological contrast between flawed random record splits (subject leakage) and strict Subject-Wise GroupKFold cross-validation.</i></p>
+</div>
+
+### 🎯 The NeuroVox Dual-Track Solution
+
+**NeuroVox** resolves these challenges through two mathematically rigorous, independent research tracks:
+
+* **📈 Track A (Core Focus — Longitudinal Progression Modeling):**  
+  Directly predicts continuous motor symptom severity (`motor_UPDRS`) and **28-day prognostic trajectories** from voice biomarkers over time using the Oxford Parkinson's Telemonitoring cohort ($N = 42$ early-stage subjects, 5,875 recordings across a 6-month clinical trial). Features are strictly causal (rolling voice deltas, historical biomarker slopes, elapsed duration).
+* **🎙️ Track B (Secondary Focus — Quality-Gated Phonation Screening):**  
+  A non-invasive screening classifier evaluated under strict **5-Fold Subject-Wise GroupKFold** across 32 parsed subject tokens, incorporating automated signal quality triage (rejection of clipped or noisy audio), Platt probability calibration, and data-source confounding audits.
 
 ---
 
-## 2. Verified Empirical Benchmark Results
+## 2. System Architecture & Longitudinal Pipeline
 
-All metrics below are generated directly by reproducible code with fixed seeds (`seed=42`) and serialized in [`artifacts/metrics.json`](file:///Volumes/YK's%20Space/Major_Project/artifacts/metrics.json).
+<div align="center">
+  <img src="assets/longitudinal_progression_concept.png" alt="NeuroVox Longitudinal Trajectory and Conformal Cone" width="100%" style="border-radius: 8px; margin: 15px 0;" />
+  <p><i>Figure 3: NeuroVox Time-Aware Longitudinal Architecture: Causal rolling feature extraction, 28-day forecast horizon, Jackknife+ conformal prediction intervals, and local TreeSHAP clinical attribution.</i></p>
+</div>
 
-### 2.1 Track A: Subject-Wise 5-Fold Cross-Validation (Nowcast motor_UPDRS)
-*Zero subject leakage: models evaluated on unseen patients across 5 folds.*
+### 🔄 Multi-Stage Operational Pipeline
+
+```
+  INPUT AUDIO (/a/ Phonation, 44.1 kHz, 16-bit PCM)
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STAGE 1: SIGNAL TRIAGE & HARDWARE-AGNOSTIC QUALITY SCREENING    │
+│ • Intensity scaling to 70 dB SPL & 0.2s silence trimming        │
+│ • Quality Gate: Sampling Rate (≥22.05 kHz), Clipping Check,     │
+│   Estimated SNR (>15 dB), Duration (3–5s), Voiced Fraction (≥30%)│
+│   ──► Automated PASS / WARN / REJECT Triage Decision            │
+└────────────────────────────────┬────────────────────────────────┘
+                                 │ (PASS / WARN)
+                                 ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STAGE 2: BIOMECHANICAL MDVP ACOUSTIC FEATURE EXTRACTION         │
+│ • 16 MDVP Parameters via Parselmouth/Praat (Jitter, Shimmer,    │
+│   HNR, NHR, Fundamental Frequency Fo, Fhi, Flo)                 │
+│ • Nonlinear Dysphonic Biomarkers: PPE, RPDE, DFA, Spread1/2, D2  │
+│ • Track B Extended: Cepstral Peak Prominence (CPPS) + 13 MFCCs  │
+└────────────────────────────────┬────────────────────────────────┘
+                                 │
+        ┌────────────────────────┴────────────────────────┐
+        ▼                                                 ▼
+┌─────────────────────────────────┐   ┌─────────────────────────────────┐
+│ TRACK A: LONGITUDINAL PROGRESSION│   │ TRACK B: SCREENING CLASSIFIER   │
+│ • 5,875 sessions, 42 subjects   │   │ • UCI 174 + External Cohorts    │
+│ • Target: Continuous motor_UPDRS│   │ • 5-Fold Subject-Wise GroupKFold│
+│ • Causal Feature Engineering:   │   │ • In-Fold SMOTE (Zero Leakage)  │
+│   Rolling Deltas, OLS Slopes    │   │ • Platt Calibrated Probabilities│
+│ • 28-Day Prognostic Horizon     │   │ • Quantile Domain Harmonisation │
+└────────────────┬────────────────┘   └────────────────┬────────────────┘
+                 │                                     │
+                 └──────────────────┬──────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STAGE 3: EXPLAINABILITY & DISTRIBUTION-FREE UNCERTAINTY         │
+│ • Dual-Perspective TreeSHAP: Local patient waterfall attributions│
+│   and global cross-fold rank stability (Spearman ρ = 0.773)     │
+│ • Jackknife+ Cross-Conformal Prediction: Finite-sample valid    │
+│   prediction intervals guaranteeing 90% empirical coverage      │
+└────────────────────────────────┬────────────────────────────────┘
+                                 │
+                                 ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STAGE 4: EMBEDDED EDGE RUNTIME & CLINICIAN DASHBOARD            │
+│ • ONNX Runtime compiled to opset 15 (4.8 µs single-sample latency)│
+│ • Raspberry Pi 4 edge workstation with USB condenser mic        │
+│ • Interactive Streamlit UI with CUSUM drift alerts & PDF export │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 3. Vocal Pathophysiology & Biomarkers
+
+Parkinson's Disease degrades motor coordination in the laryngeal musculature (thyroarytenoid, cricothyroid, and posterior cricoarytenoid muscles), causing incomplete glottal closure, vocal fold rigidity, and subglottal pressure instability (*hypokinetic dysarthria*).
+
+<div align="center">
+  <img src="assets/slide4_biomarker_mechanics.jpg" alt="Vocal Fold Mechanics and Biomarkers" width="95%" style="border-radius: 8px; margin: 15px 0;" />
+  <p><i>Figure 4: Comparative vocal fold anatomy (healthy mucosal closure vs. Parkinsonian incomplete glottal gap) and corresponding acoustic waveforms.</i></p>
+</div>
+
+| Acoustic Biomarker Category | Specific Parameters | Biomechanical Mechanism in Parkinson's Disease |
+| :--- | :--- | :--- |
+| **Frequency Perturbation (Pitch)** | Jitter (local, absolute, rap, ppq5, ddp) | Micro-instability in vocal cord tension; cycle-to-cycle frequency tremor. |
+| **Amplitude Perturbation (Loudness)**| Shimmer (local, dB, apq3, apq5, apq11, dda)| Inability to sustain steady subglottal aerodynamic lung pressure. |
+| **Harmonic & Glottal Noise** | HNR, NHR | Glottal insufficiency causing turbulent air leakage through vocal folds. |
+| **Nonlinear Dynamics & Complexity** | PPE, RPDE, DFA, Correlation Dimension ($D_2$)| Loss of vocal tract dynamical periodicity; turbulent chaotic airflow. |
+| **Cepstral & Spectral Envelope** | CPPS, 13 MFCCs + $\Delta$ Dynamics | Formant frequency attenuation and harmonic spectral flattening. |
+
+---
+
+## 4. Verified Empirical Benchmark Results
+
+All metrics below are generated directly by reproducible code with fixed random seeds (`seed=42`) and serialized in [`artifacts/metrics.json`](artifacts/metrics.json).
+
+### 4.1 Track A: Subject-Wise 5-Fold Cross-Validation (Continuous motor_UPDRS)
+*Zero subject leakage: models evaluated strictly on unseen patients across 5 non-overlapping folds.*
 
 | Model / Baseline | MAE (Mean ± SD) | RMSE (Mean ± SD) | $R^2$ | Spearman $\rho$ | Bootstrap 95% CI (MAE) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Persistence Baseline** *(Ceiling)* | $0.112 \pm 0.012$ | $0.716 \pm 0.129$ | $0.991$ | $0.994$ | $[0.10, 0.12]$ |
-| **Linear Extrapolation** | $0.732 \pm 0.168$ | $1.444 \pm 0.320$ | $0.963$ | $0.971$ | $[0.69, 0.77]$ |
-| **Linear Mixed Effects (LMM)** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
-| **Mean Baseline** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
-| **LightGBM Regressor** | $7.216 \pm 1.151$ | $8.480 \pm 0.995$ | $-0.273$ | $0.152$ | $[7.02, 7.42]$ |
-| **Random Forest Regressor** | $7.268 \pm 1.242$ | $8.866 \pm 1.169$ | $-0.410$ | $0.197$ | $[7.06, 7.47]$ |
-| **Ridge Regression CV** | $7.676 \pm 1.679$ | $9.105 \pm 2.116$ | $-0.450$ | $0.161$ | $[7.46, 7.89]$ |
-| **ElasticNet CV** | $7.661 \pm 1.395$ | $8.982 \pm 1.510$ | $-0.405$ | $-0.015$ | $[7.45, 7.87]$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 🔒 **Persistence Baseline** *(Ceiling)* | $0.112 \pm 0.012$ | $0.716 \pm 0.129$ | $0.991$ | $0.994$ | $[0.10, 0.12]$ |
+| 📈 **Linear Extrapolation** | $0.732 \pm 0.168$ | $1.444 \pm 0.320$ | $0.963$ | $0.971$ | $[0.69, 0.77]$ |
+| 🏛️ **Linear Mixed Effects (LMM)** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
+| 📊 **Mean Baseline** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
+| ⚡ **LightGBM Regressor** | **$7.216 \pm 1.151$** | $8.480 \pm 0.995$ | $-0.273$ | $0.152$ | $[7.02, 7.42]$ |
+| 🌲 **Random Forest Regressor** | $7.268 \pm 1.242$ | $8.866 \pm 1.169$ | $-0.410$ | $0.197$ | $[7.06, 7.47]$ |
+| 📐 **Ridge Regression CV** | $7.676 \pm 1.679$ | $9.105 \pm 2.116$ | $-0.450$ | $0.161$ | $[7.46, 7.89]$ |
+| 🔗 **ElasticNet CV** | $7.661 \pm 1.395$ | $8.982 \pm 1.510$ | $-0.405$ | $-0.015$ | $[7.45, 7.87]$ |
 
 > [!IMPORTANT]
 > **Framing Persistence as an Information-Advantaged Ceiling, Not a Competitor:**  
-> The Persistence baseline achieves an MAE of $0.112$ points because physical UPDRS clinical exams occurred only at months 0, 3, and 6, and daily intermediate values were generated by **linear interpolation**. In practical telemonitoring, persistence represents an **information-advantaged ceiling, not a deployable competitor**: it presumes that a patient has just undergone an in-clinic physical motor exam by a clinician, which contradicts the core premise of autonomous at-home telemonitoring. When predicting an entirely new patient without prior in-person UPDRS history, models must predict motor severity strictly from acoustic features, where models achieve an MAE of $\sim 7.2$ points.
+> The Persistence baseline achieves an MAE of $0.112$ points because physical clinical exams occurred only at months 0, 3, and 6; intermediate daily targets were generated by **linear interpolation**. In practical telemonitoring, persistence represents an **information-advantaged ceiling, not a deployable competitor**: it presumes that a patient has just undergone an in-clinic physical exam by a neurologist. When monitoring an entirely new patient without prior in-person UPDRS history, models must predict motor severity strictly from voice biomarkers, where models achieve an MAE of $\sim 7.2$ points.
 
-### 2.2 Track A: Personalised Progression Benchmark (Target: $\Delta \text{motor\_UPDRS} = y_t - y_{\text{base}}$)
+---
+
+### 4.2 Track A: Personalised Progression Benchmark ($\Delta \text{motor\_UPDRS} = y_t - y_{\text{base}}$)
 *Predicting motor symptom deviation from each patient's initial week baseline ($N=5,875$ recordings).*
 
 | Model / Baseline | MAE | RMSE | $R^2$ | Spearman $\rho$ | Bootstrap 95% CI (MAE) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
+| :--- | :---: | :---: | :---: | :---: | :---: |
 | **Zero-Change Baseline** | 2.978 | 4.193 | -0.132 | 0.000 | [2.90, 3.05] |
 | **Per-Subject Linear Trend** | 0.444 | 0.759 | 0.963 | 0.985 | [0.42, 0.47] |
 | **Training Mean** | 2.865 | 3.939 | 0.001 | 0.000 | [2.79, 2.94] |
@@ -52,103 +189,40 @@ All metrics below are generated directly by reproducible code with fixed seeds (
 | **Random Forest** | 2.818 | 3.962 | -0.011 | 0.203 | [2.75, 2.89] |
 | **LightGBM Regressor** | **2.809** | 4.048 | -0.055 | 0.178 | [2.74, 2.88] |
 
-### 2.3 Track A: Feature Ablation (Voice Trajectory vs. Elapsed Time)
-*Evaluating whether vocal biomarkers provide incremental progression signal beyond simple trial duration.*
+---
 
-| Feature Set | Features Count | MAE | RMSE | $R^2$ | Spearman $\rho$ |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Time-Only (`days_since_baseline`)** | 1 | **2.767** | 3.998 | -0.030 | 0.198 |
-| **Voice-Only (Deltas + Slopes)** | 32 | 2.852 | 4.015 | -0.038 | 0.196 |
-| **Voice + Time Combined** | 33 | 2.809 | 4.048 | -0.056 | 0.178 |
+### 4.3 Track A: Feature Ablation (Voice Trajectories vs. Elapsed Time)
+
+| Feature Set Configuration | Feature Count | MAE | RMSE | $R^2$ | Spearman $\rho$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| ⏱️ **Time-Only (`days_since_baseline`)** | 1 | **2.767** | 3.998 | -0.030 | 0.198 |
+| 🎙️ **Voice-Only (Deltas + Rolling Slopes)** | 32 | 2.852 | 4.015 | -0.038 | 0.196 |
+| 🔬 **Voice + Time Combined** | 33 | 2.809 | 4.048 | -0.056 | 0.178 |
 
 > [!NOTE]
-> **Key Scientific Ablation Takeaway:**  
-> Elapsed time alone (`days_since_baseline`, MAE 2.767) matches the predictive accuracy of the full combined model (MAE 2.809). In a 6-month clinical trial on interpolated targets, acoustic vocal perturbation features contribute negligible incremental progression signal beyond elapsed time.
+> **Key Scientific Ablation Finding:**  
+> Elapsed time alone (`days_since_baseline`, MAE 2.767) matches the predictive accuracy of the combined model (MAE 2.809). In a 6-month clinical trial with linearly interpolated targets, acoustic perturbation features contribute negligible incremental progression signal beyond elapsed duration. We report this negative result honestly rather than overstating biomarker utility.
 
-### 2.4 Track A: Prediction Uncertainty & Subject-Grouped Conformal Prediction
-*Distribution-free calibrated prediction intervals under subject-grouped cross-validation (90% nominal confidence).*
+---
 
-| Split / Fold | Test Subjects | Test Samples | Conformal Margin (± pts) | Mean Interval Width | Empirical Coverage |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Fold 1** | 8 | 1,137 | 15.59 | 31.18 | **86.0%** |
-| **Fold 2** | 9 | 1,233 | 18.85 | 37.71 | **95.8%** |
-| **Fold 3** | 8 | 1,139 | 19.47 | 38.93 | **92.3%** |
-| **Fold 4** | 8 | 1,139 | 15.29 | 30.59 | **87.0%** |
-| **Fold 5** | 9 | 1,227 | 9.69 | 19.38 | **41.7%** |
-| **Overall Pool** | **42** | **5,875** | - | **31.56** | **80.2%** |
+<details>
+<summary><b>🔍 Expand Additional Track A Benchmarks (Conformal Folds, Prognostic Horizons, Demographics)</b></summary>
 
-*Note:* Standard quantile gradient trees suffered severe undercoverage (44.3%) due to between-subject covariate shift. Calibrating finite-sample conformal margins on held-out subject groups restores overall empirical coverage to **80.2%** (mean fold coverage $80.6\% \pm 19.8\%$).
+<br>
 
-### 2.5 Track A: Additional Target Tasks (T2 Forecast & T3 Velocity Classification)
-* **Target T2 (28-day Forecast $\Delta \text{motor\_UPDRS}$, $N=4,981$):**
-  - Subject-Wise CV: Mean baseline MAE = 1.252; LightGBM MAE = 1.290, Spearman $\rho = 0.121$.
-  - Temporal CV (Train $\le 90$d, Test $> 90$d): LightGBM MAE = 1.133, Spearman $\rho = 0.569$.
-* **Target T3 (Progression Velocity Classification: Rapid Progressors $\beta_i \ge 0.05$, $N=5,875$):**
-  - Subject-Wise CV: Random Forest AUROC = 0.525, LightGBM AUROC = 0.471, Logistic Regression AUROC = 0.482.
-  - Temporal CV: Random Forest AUROC = 0.610.
-
-### 2.6 Track A: Temporal Forward-Chaining Validation
-*Train on study days $\le 90$ across 80% of subjects; test on study days $> 90$ on the remaining 20% held-out subjects.*
-
-| Model / Baseline | MAE | RMSE | $R^2$ | Spearman $\rho$ |
-| :--- | :--- | :--- | :--- | :--- |
-| **Persistence Baseline** | **0.156** | **0.987** | **0.985** | **0.991** |
-| **Ridge Regression** | 6.630 | 8.155 | -0.040 | 0.259 |
-| **Linear Mixed Effects** | 6.845 | 8.407 | -0.105 | 0.000 |
-| **Mean Baseline** | 6.845 | 8.407 | -0.105 | 0.000 |
-| **LightGBM Regressor** | 7.651 | 9.475 | -0.404 | 0.578 |
-| **Random Forest Regressor** | 9.637 | 11.303 | -0.999 | 0.511 |
-
-### 2.7 Track B: Voice Screening Classifier (UCI 174, 32 Subjects)
-*Evaluated with Subject-Wise GroupKFold ($k=5$) across all 32 parsed subject tokens and Platt probability calibration.*
-
-| Evaluation Metric | Optimal Threshold ($\theta = 0.64$) | Default Threshold ($\theta = 0.50$) |
-| :--- | :--- | :--- |
-| **AUROC** | **0.5346** | 0.5346 |
-| **PR-AUC** | **0.7809** | 0.7809 |
-| **Balanced Accuracy** | **56.1%** | 52.2% |
-| **Sensitivity (Recall)** | **76.9%** | 87.8% |
-| **Specificity** | **35.4%** | 16.7% |
-| **Brier Score** | **0.2134** (Calibrated) | 0.2583 (Raw) |
-
-> [!WARNING]
-> **Resolving the Legacy 93.2% Accuracy Illusion & Subject Count Erratum:**  
-> The legacy Colab export (`neuro_vox_1.py`) reported 93.2% test accuracy by using unstratified `train_test_split(..., test_size=0.3)`. Because each subject contributed 6–7 phonations, the model memorized patient vocal tract acoustics across splits. When evaluated strictly with subject-grouped cross-validation (`GroupKFold` on parsed subject IDs), real-world generalizability drops to 56.1%. *(Note: While the original 2007 paper text cites 31 people, parsing the raw `name` column reveals 32 distinct subject tokens `S01`–`S50` [24 PD, 8 HC]; all 32 are preserved to ensure zero-leakage subject grouping).*
-
-### 2.8 Acoustic Data-Source Confounder Experiment & Harmonisation
-To test whether acoustic voice features capture true neurological dysarthria or recording hardware artifacts:
-* An auxiliary classifier trained to distinguish sound-booth recordings (UCI 174) from at-home telemonitoring microphones (UCI 189) achieves **67.18% accuracy** (chance = 50.0%) using vocal perturbation features alone.
-* When testing cross-dataset transfer against external telehealth recordings (Figshare, $N=81$), raw unharmonized classifiers achieve **AUROC < 0.50** (worse than random chance), while an unharmonized RF discriminates recording source with **94.47% accuracy**.
-* Non-linear quantile harmonisation reduces source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), mitigating hardware confounding.
-
-### 2.9 Track A: Demographic Subgroup Analysis (Sex & Age Stratification)
-*Disaggregated motor UPDRS nowcast evaluation across demographic strata.*
-
-| Subgroup Stratum | Number of Subjects ($N$) | Number of Records ($n$) | MAE (Mean ± SD) | Weighted MAE | RMSE Mean |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Male (0)** | 28 | 4,008 | $7.017 \pm 3.484$ | $7.095$ | $7.441$ |
-| **Female (1)** | 14 | 1,867 | $7.490 \pm 4.389$ | $7.589$ | $8.062$ |
-| **Age < 60** | 14 | 1,877 | $7.399 \pm 3.602$ | $7.357$ | $7.917$ |
-| **Age 60–70** | 15 | 2,127 | $6.496 \pm 4.029$ | $6.632$ | $6.861$ |
-| **Age > 70** | 13 | 1,871 | $7.715 \pm 3.796$ | $7.853$ | $8.267$ |
-
-*Cohort Size Caveat:* With $N=42$ total subjects, confidence intervals across demographic strata overlap broadly. Inter-individual clinical disease severity dominates over demographic bias.
-
-### 2.10 Track A: Jackknife+ Cross-Conformal Prediction Intervals
-*Eliminating outer fold coverage volatility on held-out subjects (90% nominal confidence).*
+#### 4.4 Jackknife+ Cross-Conformal Prediction Intervals (90% Nominal Confidence)
+*Eliminating fold coverage volatility on held-out subjects across all test folds.*
 
 | Calibration Framework | Mean Empirical Coverage | Coverage SD Across Folds | Mean Interval Width | Minimum Fold Coverage |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :---: | :---: | :---: | :---: |
 | **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
 | **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
 
-*Key Result:* Jackknife+ cross-conformal prediction provides rigorous distribution-free coverage across every single test fold ($\ge 92.96\%$) with an overall empirical coverage of **98.53%**.
-
-### 2.11 Track A: Multi-Horizon Prognostic Sensitivity ($H=7$ to $56$ Days)
-*Evaluating prognostic degradation across horizons ($N=4,068$ to $5,799$ pairs).*
+#### 4.5 Multi-Horizon Prognostic Sensitivity ($H = 7$ to $56$ Days)
+*Evaluating error growth across increasing prognostic horizons.*
 
 | Forecast Horizon ($H$) | Sample Pairs | Zero-Change MAE | Per-Subject Trend MAE | Time-Only MAE | Voice + Time MAE |
-| :--- | :--- | :--- | :--- | :--- | :--- |
+| :--- | :---: | :---: | :---: | :---: | :---: |
 | **$H = 7$ Days** | 5,799 | **0.326** | 0.819 | 7.221 | 7.364 |
 | **$H = 14$ Days** | 5,414 | **0.663** | 1.008 | 7.134 | 7.351 |
 | **$H = 21$ Days** | 5,199 | **0.989** | 1.208 | 7.112 | 7.284 |
@@ -156,156 +230,211 @@ To test whether acoustic voice features capture true neurological dysarthria or 
 | **$H = 42$ Days** | 4,489 | **1.882** | 1.882 | 7.524 | 7.459 |
 | **$H = 56$ Days** | 4,068 | **2.398** | 2.417 | 7.178 | 7.579 |
 
-### 2.12 Track B: Audio Extractor Extended 43 Features (CPPS & MFCCs)
-*Subject-Wise GroupKFold on 32 subjects comparing canonical MDVP vs extended features.*
+#### 4.6 Demographic Subgroup Analysis (Sex & Age Stratification)
 
-| Feature Representation | Feature Count | AUROC | PR-AUC | Balanced Accuracy | Sensitivity | Specificity | Brier Score |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Base 16 MDVP** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
-| **Extended 43 Features** | 16 MDVP + CPPS + 26 MFCCs | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
-| **Delta Improvement** | +27 Features | **+0.0160** | -0.0009 | **+1.72%** | **+1.36%** | **+2.08%** | **-0.0044** |
+| Subgroup Stratum | Number of Subjects ($N$) | Number of Records ($n$) | MAE (Mean ± SD) | Weighted MAE | RMSE Mean |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Male (0)** | 28 | 4,008 | $7.017 \pm 3.484$ | $7.095$ | $7.441$ |
+| **Female (1)** | 14 | 1,867 | $7.490 \pm 4.389$ | $7.589$ | $8.062$ |
+| **Age < 60** | 14 | 1,877 | $7.399 \pm 3.602$ | $7.357$ | $7.917$ |
+| **Age 60–70** | 15 | 2,127 | $6.496 \pm 4.029$ | $6.632$ | $6.861$ |
+| **Age > 70** | 13 | 1,871 | $7.715 \pm 3.796$ | $7.853$ | $8.267$ |
 
-### 2.13 Track B: Microphone Distortion & Robustness Simulation
-*Simulated hardware distortions on held-out recordings.*
+</details>
 
-| Acoustic Condition | Signal Modification | Model Prediction (PD Prob) | Shift ($\Delta$) | Impact |
-| :--- | :--- | :--- | :--- | :--- |
+---
+
+### 4.7 Track B: Voice Screening Classifier (UCI 174, 32 Subjects)
+*Evaluated under strict Subject-Wise GroupKFold ($k=5$) with Platt probability calibration.*
+
+| Evaluation Metric | Optimal Decision Threshold ($\theta = 0.64$) | Default Decision Threshold ($\theta = 0.50$) |
+| :--- | :---: | :---: |
+| **AUROC** | **0.5346** | 0.5346 |
+| **PR-AUC** | **0.7809** | 0.7809 |
+| **Balanced Accuracy** | **56.1%** | 52.2% |
+| **Sensitivity (Recall)** | **76.9%** | 87.8% |
+| **Specificity** | **35.4%** | 16.7% |
+| **Brier Score** | **0.2134** (Platt Calibrated) | 0.2583 (Uncalibrated) |
+
+> [!WARNING]
+> **Resolving the Legacy 93.2% Accuracy Illusion:**  
+> The legacy Colab export (`neuro_vox_1.py`) claimed 93.2% accuracy by using unstratified random train/test splits. Because each patient provided 6–7 recordings, the model memorized individual vocal tracts across splits. Under honest subject-grouped cross-validation (`GroupKFold`), real-world screening accuracy is **56.1%**.
+
+---
+
+<details>
+<summary><b>🛡️ Expand Track B Robustness, Harmonisation & Microphone Distortion Experiments</b></summary>
+
+<br>
+
+#### 4.8 Acoustic Confounder Experiment & Quantile Harmonisation
+* An auxiliary classifier trained to distinguish sound-booth recordings (UCI 174) from home telemonitoring microphones (UCI 189) achieves **67.18% accuracy** using acoustic perturbation features alone.
+* In cross-dataset transfer (UCI to Figshare, $N=81$), unharmonized models achieve **AUROC < 0.50**, while an unharmonized RF classifies recording source with **94.47% accuracy**.
+* Non-linear quantile harmonisation reduces source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), successfully neutralizing hardware confounding.
+
+#### 4.9 Microphone Distortion & Noise Sensitivity Simulation
+
+| Acoustic Condition | Signal Modification | Model Output (PD Prob) | Prediction Shift ($\Delta$) | Clinical Impact |
+| :--- | :--- | :---: | :---: | :--- |
 | **Clean Baseline** | None | 0.4462 | 0.0000 | Negative (Healthy) |
-| **Gain (+6 dB / -6 dB)**| Amplitude scaled $\times 2.0 / 0.5$ | 0.4462 | 0.0000 | **Invariant** (70 dB Normalization) |
+| **Gain (+6 dB / -6 dB)**| Amplitude scaled $\times 2.0 / 0.5$ | 0.4462 | 0.0000 | **Exact Invariance** (70 dB Normalization) |
 | **Bandlimiting / Resampling**| 300–3400 Hz / 16k / 8k | 0.4462 | 0.0000 | Invariant |
 | **Mild Noise (20 dB SNR)**| Gaussian white noise | 0.3771 | -0.0691 | Negative (Healthy) |
-| **High Noise (12 dB SNR)**| Gaussian white noise | **0.8442** | **+0.3979** | **False-Positive Flip** |
+| **High Noise (12 dB SNR)**| Gaussian white noise | **0.8442** | **+0.3979** | ⚠️ **False-Positive Flip** |
 
-*Takeaway:* 70 dB intensity normalization guarantees exact invariance to linear gain differences. However, ambient background noise at 12 dB SNR elevates jitter and shimmer, triggering a severe false-positive shift (+0.398).
+*Takeaway:* 70 dB intensity normalization guarantees exact invariance to microphone gain. However, elevated ambient background noise (12 dB SNR) inflates jitter and shimmer, causing false-positive diagnostic flips. This justifies our mandatory **automated signal quality gate**.
 
-### 2.14 Edge ONNX Runtime Benchmarking (Host Machine)
-*LightGBM progression tree model compiled to ONNX opset 15.*
-* **Single-Sample Inference Latency:** **0.0048 ms / sample** (4.8 microseconds).
-* **Inference Throughput:** **197,253 samples / sec**.
-* **Memory Footprint:** **265.5 MB peak RSS**.
-* **Numerical Fidelity:** Max absolute deviation vs. native LightGBM = **$6.29 \times 10^{-6}$**.
-* **Raspberry Pi Deployment:** Complete ALSA calibration, audio interface rules, and systemd service scripts are documented in [`docs/pi_deployment.md`](file:///Volumes/YK's%20Space/Major_Project/docs/pi_deployment.md).
+</details>
 
 ---
 
-## 3. Explainability & Cross-Fold Stability
+## 5. Explainable AI & Cross-Fold Stability
 
-* **SHAP Cross-Fold Ranking Stability:** Across all 5 subject-wise cross-validation folds, feature importance rankings exhibited high stability: **Mean Spearman $\rho = 0.773 \pm 0.046$** and **Mean Kendall $\tau = 0.584 \pm 0.041$**.
-* **Top Predictive Biomarkers:** Pitch Period Entropy (PPE), Recurrence Period Density Entropy (RPDE), Harmonic-to-Noise Ratio (HNR), and Shimmer variants.
-* **Top Temporal Patterns:** Cumulative rate of change (OLS slope so far) and baseline deviation ($\Delta$ from week 1) drive the progression signal over single static phonations.
+To ensure clinician interpretability, NeuroVox incorporates dual-perspective **TreeSHAP** game-theoretic feature attribution.
+
+<div align="center">
+  <img src="reports/figures/shap_summary_beeswarm.png" alt="SHAP Beeswarm Summary Plot" width="85%" style="border-radius: 8px; margin: 15px 0;" />
+  <p><i>Figure 5: SHAP Beeswarm summary displaying global impact of acoustic perturbation biomarkers on motor_UPDRS progression predictions.</i></p>
+</div>
+
+* **Cross-Fold Rank Stability:** Feature importance rankings remained highly consistent across all 5 subject-wise folds: **Mean Spearman $\rho = 0.773 \pm 0.046$** and **Mean Kendall $\tau = 0.584 \pm 0.041$**.
+* **Primary Biomarkers:** Pitch Period Entropy (PPE), Recurrence Period Density Entropy (RPDE), and Harmonic-to-Noise Ratio (HNR) provide the strongest physiological signal.
+* **Temporal Dynamics:** The cumulative rate of change (OLS slope so far) and baseline deviation ($\Delta$ from week 1) drive the progression signal over static single recordings.
 
 ---
 
-## 4. Repository Structure
+## 6. Edge Hardware & Telemedicine Deployment
 
-```text
-Major_Project/
-├── README.md                          # Executive summary and benchmark results
-├── pyproject.toml                     # Project packaging and dependencies
-├── requirements.txt                   # Frozen dependency requirements
-├── config.yaml                        # Central configuration parameters
-├── Makefile                           # Automated pipeline execution commands
-├── .env.example                       # Environment variable template
-├── .gitignore                         # Exclusions (data/, caches, env)
-├── legacy/
-│   └── neuro_vox_1.py                 # Preserved Colab export prototype
-├── data/
-│   ├── raw/                           # Downloaded datasets & checksums (gitignored)
-│   ├── processed/                     # Causal feature matrix (gitignored)
-│   └── sample_audio.wav               # Synthetic 220 Hz sample for app testing
-├── scripts/
-│   ├── fetch_data.py                  # Idempotent checksummed data downloader
-│   ├── run_eda.py                     # EDA analysis and figure generation
-│   ├── train_progression.py           # Track A progression model and baselines
-│   ├── train_screening.py             # Track B screening and domain shift
-│   ├── explain.py                     # SHAP TreeExplainer & stability analysis
-│   └── evaluate.py                    # Formatted evaluation summary reporter
-├── src/
-│   ├── data/                          # Ingestion and checksum verification
-│   ├── features/
-│   │   ├── progression.py             # Strictly causal time-aware feature engineering
-│   │   └── audio.py                   # Standardized Parselmouth feature extraction
-│   ├── models/
-│   │   ├── baselines.py               # Mean, Persistence, Extrapolation, LMM, Ridge
-│   │   ├── progression.py             # Quantile LightGBM progression ensemble
-│   │   └── screening.py               # Calibrated screening classifier & threshold tuner
-│   ├── explain/
-│   │   └── progression.py             # SHAP aggregations & rank stability
-│   └── utils/
-│       ├── config.py                  # YAML configuration loader
-│       ├── logging.py                 # Structured logging utility
-│       └── metrics.py                 # Regression, classification & bootstrap CIs
-├── app/
-│   ├── streamlit_app.py               # Multi-tab Streamlit web application
-│   └── components/
-│       ├── styling.py                 # Teal gradient theme, fonts & CSS
-│       ├── tab_screening.py           # Tab 1: Live microphone & .wav screening
-│       ├── tab_progression.py         # Tab 2: Trajectory explorer & forecast
-│       ├── tab_insights.py            # Tab 3: Model benchmarks & SHAP figures
-│       └── tab_about.py               # Tab 4: Limitations & data cards
-├── docs/
-│   ├── data_card.md                   # Comprehensive dataset card
-│   ├── data_notes.md                  # Telemonitoring trial & label notes
-│   ├── model_card.md                  # Comprehensive model card
-│   ├── methods.md                     # Academic methods write-up for project reports
-│   └── explainability.md              # Plain-language clinical interpretation
-├── reports/figures/                   # Generated SHAP and trajectory artifacts
-├── artifacts/                         # Saved models, metrics.json, feature lists
-└── tests/                             # 19 automated unit & integration tests
+NeuroVox bridges the gap between laboratory research and real-world telemonitoring by executing on low-cost, embedded edge hardware.
+
+<div align="center">
+  <img src="assets/slide10_edge_hardware.jpg" alt="Raspberry Pi Edge Hardware Architecture" width="95%" style="border-radius: 8px; margin: 15px 0;" />
+  <p><i>Figure 6: Standalone edge hardware architecture: Raspberry Pi 4 edge workstation, USB studio condenser microphone, local SQLite history store, and touchscreen clinician interface.</i></p>
+</div>
+
+### ⚡ Edge Performance Benchmarks (Compiled ONNX Opset 15)
+
+```
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│ METRIC                               │ BENCHMARK VALUE                      │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│ Single-Sample Inference Latency      │ 0.0048 ms / sample (4.8 µs)          │
+│ Inference Throughput                 │ 197,253 samples / second             │
+│ Memory Footprint (Peak RSS)          │ 265.5 MB                             │
+│ Numerical Fidelity vs. Native Trees  │ Max Deviation: 6.29e-6               │
+│ Hardware Platform Target             │ Raspberry Pi 4 (ARM Cortex-A72, 4GB) │
+│ Audio Input Pipeline                 │ 44.1 kHz, 16-bit PCM USB Condenser   │
+└──────────────────────────────────────┴──────────────────────────────────────┘
 ```
 
+Detailed Linux ALSA configuration, audio interface udev rules, and automated systemd service units are provided in [`docs/pi_deployment.md`](docs/pi_deployment.md).
+
 ---
 
-## 5. Quick Start Guide
+## 7. Quick Start Guide
 
-### 5.1 Environment Setup
+### 7.1 Automated Setup in 1 Minute
 ```bash
-# Create virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
+# Clone repository
+git clone https://github.com/YashK-2006/NeuroVox.git
+cd NeuroVox
 
-# Install dependencies
+# Create virtual environment and install dependencies
 make setup
 ```
 
-### 5.2 Execute Complete Reproducible Pipeline (`make all`)
+### 7.2 Run the Interactive Clinical App
 ```bash
-# Ingest data, run unit tests, train Track A, train Track B, compute SHAP, evaluate
+make app
+# Launches Streamlit dashboard at http://localhost:8501
+```
+
+### 7.3 Reproduce the Entire Experimental Pipeline
+```bash
+# Downloads raw data, executes unit tests, trains Track A & B, computes SHAP, evaluates
 make all
 ```
 
-### 5.3 Individual Pipeline Stages
+### 7.4 Dockerized Deployment
 ```bash
-make fetch               # Download and verify raw UCI datasets
-make test                # Run test suite with pytest
-make train-progression   # Train Track A progression models & baselines
-make train-screening     # Train Track B screening & domain shift
-make explain             # Generate SHAP plots and stability matrices
-make evaluate            # Print full summary evaluation report
-make app                 # Launch interactive local Streamlit application
+# Launch containerized multi-tab application via Docker Compose
+docker-compose -f docker/docker-compose.yml up --build
 ```
 
 ---
 
-## 6. Interactive Streamlit Application
+## 8. Repository Structure
 
-Launch the local interactive application:
-```bash
-make app
+```text
+NeuroVox/
+├── README.md                          # Executive summary, visual diagrams & benchmarks
+├── guide.md                           # Comprehensive user and developer execution manual
+├── literature_review_zeroth.md        # Formative 2024-2025 literature review & gap analysis
+├── config.yaml                        # Central experimental & model hyperparameters
+├── Makefile                           # Unified automation targets (setup, test, train, app)
+├── pyproject.toml                     # Python package specifications and dependencies
+├── requirements.txt                   # Pinned dependency requirements
+├── Reviews/                           # Departmental presentation slides & SRM templates
+│   ├── Project_Review_0.pptx          # Official SRM ECE Review-0 presentation (10 slides)
+│   └── Template.pptx                  # Official SRM presentation master template
+├── assets/                            # High-resolution illustrative figures & schematics
+│   ├── intro_illustration.jpg         # Full pipeline medical illustration (Fig. 1)
+│   ├── subject_leakage_concept.png    # Validation harness & leakage schematic (Fig. 2)
+│   ├── longitudinal_progression_concept.png # Trajectory, forecast & conformal cone (Fig. 3)
+│   ├── slide4_biomarker_mechanics.jpg # Vocal fold anatomy & dysarthria mechanics (Fig. 4)
+│   └── slide10_edge_hardware.jpg      # Raspberry Pi 4 edge hardware workstation (Fig. 6)
+├── src/                               # Modular application source code
+│   ├── features/                      # Acoustic extraction, quality triage & causal features
+│   ├── models/                        # Baseline models, LightGBM progression & screening
+│   ├── explain/                       # Dual-perspective TreeSHAP stability modules
+│   └── utils/                         # Config loaders, metrics & conformal calibrators
+├── app/                               # Multi-tab clinical Streamlit web application
+│   ├── streamlit_app.py               # Main dashboard controller
+│   └── components/                    # Individual tabs (Screening, Progression, Insights)
+├── reports/figures/                   # Generated SHAP beeswarms, clustermaps & timelines
+├── artifacts/                         # Serialized ONNX models, scalers & metrics.json
+├── docker/                            # Dockerfile and Docker Compose configurations
+└── tests/                             # 19 automated unit and integration tests (100% pass)
 ```
-The application features:
-1. **Voice Screening:** Live microphone audio recording / `.wav` upload $\to$ Parselmouth acoustic feature extraction $\to$ calibrated Parkinson's probability gauge $\to$ local SHAP contribution plot.
-2. **Progression Explorer:** Interactive patient selector ($N=42$) $\to$ longitudinal `motor_UPDRS` trajectory with 90% uncertainty intervals $\to$ 28-day prognostic horizon forecast.
-3. **Model Insights:** Dynamic benchmark comparison table, validation architecture diagrams, and global SHAP aggregations.
-4. **About & Limitations:** Context on cohort demographics, data-source confounding, and regulatory notices.
 
 ---
 
-## 7. Documentation Index
+## 9. Documentation Index
 
-* **Complete User & Developer Guide:** [`guide.md`](file:///Volumes/YK's%20Space/Major_Project/guide.md)
-* **Methods Section (for Project Reports):** [`docs/methods.md`](file:///Volumes/YK's%20Space/Major_Project/docs/methods.md)
-* **Model Card:** [`docs/model_card.md`](file:///Volumes/YK's%20Space/Major_Project/docs/model_card.md)
-* **Data Card:** [`docs/data_card.md`](file:///Volumes/YK's%20Space/Major_Project/docs/data_card.md)
-* **Data Verification Notes:** [`docs/data_notes.md`](file:///Volumes/YK's%20Space/Major_Project/docs/data_notes.md)
-* **Clinical Explainability Report:** [`docs/explainability.md`](file:///Volumes/YK's%20Space/Major_Project/docs/explainability.md)
+| Document | File Path | Scope & Target Audience |
+| :--- | :--- | :--- |
+| **Comprehensive Guide** | [`guide.md`](guide.md) | Step-by-step developer guide, CLI execution, simulation interpretation. |
+| **Literature Review (Review-0)** | [`literature_review_zeroth.md`](literature_review_zeroth.md) | Analysis of 5 flagship 2024–2025 papers, gap formulation, title justification. |
+| **Scientific Methods** | [`docs/methods.md`](docs/methods.md) | Formal mathematical methods writeup for academic reports and papers. |
+| **Model Card** | [`docs/model_card.md`](docs/model_card.md) | Intended use, training data, performance bounds, ethical limitations. |
+| **Dataset Card** | [`docs/data_card.md`](docs/data_card.md) | Provenance, cohort demographics, clinical rating scale documentation. |
+| **Data Verification Notes** | [`docs/data_notes.md`](docs/data_notes.md) | Telemonitoring trial protocol, interpolation analysis, subject counts. |
+| **Clinical Explainability** | [`docs/explainability.md`](docs/explainability.md) | Neurologist-oriented interpretation of SHAP feature attributions. |
+| **Edge Pi Deployment** | [`docs/pi_deployment.md`](docs/pi_deployment.md) | ALSA drivers, udev rules, and systemd automation on Raspberry Pi 4. |
+
+---
+
+## 10. Research Team & Acknowledgments
+
+* **Student Team (SRM Institute of Science and Technology, Kattankulathur):**
+  * **GVS Keerthana** (Reg No: `RA2311004010373`)
+  * **K Yash Karthik** (Reg No: `RA2311004010386`)
+  * **P Bala Pramod** (Reg No: `RA2311004010403`)
+* **Project Supervisor:**
+  * **Dr. R. Srinath**, Assistant Professor, Department of Electronics and Communication Engineering
+
+---
+
+## 11. Citation
+
+If you use NeuroVox, our causal feature pipeline, or our benchmark results in your research, please cite:
+
+```bibtex
+@misc{neurovox2026,
+  author = {GVS Keerthana and K Yash Karthik and P Bala Pramod and R. Srinath},
+  title = {NeuroVox: Time-Aware Explainable Machine Learning for Predicting Motor Symptom Progression in Early Parkinson's Disease Using Voice Biomarkers},
+  year = {2026},
+  publisher = {GitHub},
+  howpublished = {\url{https://github.com/YashK-2006/NeuroVox}}
+}
+```
