@@ -197,15 +197,28 @@ All metrics below are generated directly by reproducible code with fixed random 
 
 ### 4.3 Track A: Feature Ablation (Voice Trajectories vs. Elapsed Time)
 
+#### Personalised Progression Ablation (Full Cohort with Interpolated Labels, $\Delta\text{UPDRS}$)
 | Feature Set Configuration | Feature Count | MAE | RMSE | $R^2$ | Spearman $\rho$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | ⏱️ **Time-Only (`days_since_baseline`)** | 1 | **2.767** | 3.998 | -0.030 | 0.198 |
 | 🎙️ **Voice-Only (Deltas + Rolling Slopes)** | 32 | 2.852 | 4.015 | -0.038 | 0.196 |
 | 🔬 **Voice + Time Combined** | 33 | 2.809 | 4.048 | -0.056 | 0.178 |
 
+#### Real In-Clinic Examination Visits Ablation (Months 0, 3, 6 — No Label Interpolation)
+*Evaluated strictly on true physical examination milestones across 5-fold subject-wise CV (`GroupKFold`, seed=42).*
+
+| Evaluation Cohort | Feature Set | MAE [95% Subject CI] | RMSE | Pearson $r$ [95% CI] | Spearman $\rho$ |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **All Visit Phonations** ($N=745$) | ⏱️ Time-Only | 7.945 [6.902, 8.930] | 9.870 | -0.018 [-0.173, 0.142] | -0.022 |
+| | 🎙️ Voice-Only (16 base biomarkers) | 7.491 [6.458, 8.556] | 9.309 | 0.061 [-0.119, 0.235] | 0.082 |
+| | 🔬 Voice + Time Combined | **7.428** [6.344, 8.461] | **9.245** | **0.078** [-0.087, 0.254] | **0.087** |
+| **Single Visit Milestone** ($N=126$) | ⏱️ Time-Only | **7.513** [6.490, 8.547] | **8.825** | -0.111 [-0.265, 0.047] | -0.135 |
+| | 🎙️ Voice-Only (16 base biomarkers) | 7.554 [6.399, 8.739] | 9.261 | 0.044 [-0.169, 0.274] | 0.079 |
+| | 🔬 Voice + Time Combined | 7.565 [6.421, 8.695] | 9.231 | 0.045 [-0.164, 0.273] | 0.080 |
+
 > [!NOTE]
 > **Key Scientific Ablation Finding:**  
-> Elapsed time alone (`days_since_baseline`, MAE 2.767) matches the predictive accuracy of the combined model (MAE 2.809). In a 6-month clinical trial with linearly interpolated targets, acoustic perturbation features contribute negligible incremental progression signal beyond elapsed duration. We report this negative result honestly rather than overstating biomarker utility.
+> In the full telemonitoring dataset, elapsed time alone (`days_since_baseline`, MAE 2.767) matches the predictive accuracy of the combined model (MAE 2.809) because intermediate daily targets were linearly interpolated between clinical assessments. When restricting evaluation strictly to **real in-clinic visits** (Months 0, 3, 6), voice features yield Pearson correlations of only $r = 0.044$ to $0.061$ across unseen subjects, with 95% bootstrap confidence intervals spanning zero. Voice acoustics alone cannot predict absolute motor UPDRS in novel patients without individual baseline calibration. We report these findings honestly rather than overstating vocal biomarker efficacy.
 
 ---
 

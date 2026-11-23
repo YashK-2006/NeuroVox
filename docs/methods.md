@@ -126,10 +126,19 @@ Predictive inputs are restricted to intra-subject relative changes and temporal 
 
 ## 7. Feature Ablation: Voice Trajectory vs. Elapsed Time
 
-To rigorously evaluate whether vocal biomarkers provide actionable progression signal beyond the simple passage of time, we perform a three-way feature ablation on the personalised progression objective:
-1. **Time-Only:** $\Delta t_{i,k}^{(\text{base})}$ alone (1 feature).
-2. **Voice-Only:** Baseline deviations $\Delta \mathbf{x}_{i,k}^{(\text{base})}$ and cumulative slopes $\boldsymbol{\beta}_{i,k}^{(\text{sofar})}$ (32 features).
-3. **Voice + Time:** Full composite feature space (33 features).
+To rigorously evaluate whether vocal biomarkers provide actionable progression signal beyond the simple passage of time, we perform a three-way feature ablation across two distinct experimental designs:
+
+### 7.1 Personalised Progression Ablation ($\Delta\text{UPDRS}$ on Full Interpolated Cohort)
+1. **Time-Only:** $\Delta t_{i,k}^{(\text{base})}$ alone (1 feature, MAE: 2.767).
+2. **Voice-Only:** Baseline deviations $\Delta \mathbf{x}_{i,k}^{(\text{base})}$ and cumulative slopes $\boldsymbol{\beta}_{i,k}^{(\text{sofar})}$ (32 features, MAE: 2.852).
+3. **Voice + Time:** Full composite feature space (33 features, MAE: 2.809).
+
+### 7.2 Real In-Clinic Visits Ablation (Months 0, 3, 6 — No Label Interpolation)
+Because the daily telemonitoring targets were created via piecewise-linear interpolation between in-clinic visits at Day 0, Day ~90, and Day ~180, time alone is collinear with the interpolated ramp. To eliminate this confound, we restrict evaluation to actual physical clinic visits:
+- **All Phonations on Visit Days ($N=745$):** Time-Only MAE 7.945 ($r = -0.018$); Voice-Only MAE 7.491 ($r = 0.061$, 95% CI: $[-0.119, 0.235]$); Voice+Time MAE 7.428 ($r = 0.078$, 95% CI: $[-0.087, 0.254]$).
+- **Single Phonation per Milestone ($N=126$):** Time-Only MAE 7.513 ($r = -0.111$); Voice-Only MAE 7.554 ($r = 0.044$, 95% CI: $[-0.169, 0.274]$); Voice+Time MAE 7.565 ($r = 0.045$, 95% CI: $[-0.164, 0.273]$).
+
+Across all configurations, cross-subject Pearson correlation for voice models remains $<0.08$ with confidence intervals crossing zero. This confirms that without individual patient baseline calibration, population voice models cannot estimate motor severity in unseen subjects. See `reports/figures/real_vs_interpolated_updrs.png` for patient trajectories.
 
 ---
 

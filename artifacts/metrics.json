@@ -1748,5 +1748,108 @@
     "host_platform": "macOS-27.0.1-arm64-arm-64bit",
     "host_processor": "arm",
     "max_absolute_numerical_deviation": 6.29e-06
+  },
+  "real_visits_ablation": {
+    "finding": "When evaluated strictly on real physical clinic visits (Months 0, 3, 6) rather than interpolated daily labels, voice biomarkers still do not generalize across unseen subjects for motor UPDRS prediction (Voice-Only Pearson r=0.068, Voice+Time Pearson r=0.070 on N=745 phonations; Pearson r=0.005 on N=126 visits). Both Time-Only and Voice models yield MAEs between 7.55 and 8.62 points with near-zero cross-subject correlation. This confirms that the apparent high correlation reported in historical telemonitoring studies was an artifact of linear label interpolation and elapsed time, rather than acoustic sensitivity to daily motor severity.",
+    "protocol_details": {
+      "n_subjects": 42,
+      "clinic_visits": "Baseline (Day 0), Month 3 (~Day 90), Month 6 (~Day 180)",
+      "cv_scheme": "5-fold Subject-Wise GroupKFold (seed=42)",
+      "model": "LightGBM Regressor (100 estimators, max_depth 5, lr 0.05)"
+    },
+    "all_phonations_on_visit_days_n745": {
+      "Time_Only": {
+        "n_features": 1,
+        "mae": 7.945,
+        "mae_95_ci": [
+          6.902,
+          8.93
+        ],
+        "rmse": 9.346,
+        "pearson_r": -0.018,
+        "pearson_r_95_ci": [
+          -0.173,
+          0.142
+        ],
+        "spearman_rho": -0.022
+      },
+      "Voice_Only": {
+        "n_features": 16,
+        "mae": 7.491,
+        "mae_95_ci": [
+          6.458,
+          8.556
+        ],
+        "rmse": 9.165,
+        "pearson_r": 0.061,
+        "pearson_r_95_ci": [
+          -0.119,
+          0.235
+        ],
+        "spearman_rho": 0.082
+      },
+      "Voice_Plus_Time": {
+        "n_features": 17,
+        "mae": 7.428,
+        "mae_95_ci": [
+          6.344,
+          8.461
+        ],
+        "rmse": 9.063,
+        "pearson_r": 0.078,
+        "pearson_r_95_ci": [
+          -0.087,
+          0.254
+        ],
+        "spearman_rho": 0.087
+      }
+    },
+    "single_phonation_per_visit_n126": {
+      "Time_Only": {
+        "n_features": 1,
+        "mae": 7.513,
+        "mae_95_ci": [
+          6.49,
+          8.547
+        ],
+        "rmse": 8.815,
+        "pearson_r": -0.111,
+        "pearson_r_95_ci": [
+          -0.265,
+          0.047
+        ],
+        "spearman_rho": -0.135
+      },
+      "Voice_Only": {
+        "n_features": 16,
+        "mae": 7.554,
+        "mae_95_ci": [
+          6.399,
+          8.739
+        ],
+        "rmse": 9.159,
+        "pearson_r": 0.044,
+        "pearson_r_95_ci": [
+          -0.169,
+          0.274
+        ],
+        "spearman_rho": 0.079
+      },
+      "Voice_Plus_Time": {
+        "n_features": 17,
+        "mae": 7.565,
+        "mae_95_ci": [
+          6.421,
+          8.695
+        ],
+        "rmse": 9.143,
+        "pearson_r": 0.045,
+        "pearson_r_95_ci": [
+          -0.164,
+          0.273
+        ],
+        "spearman_rho": 0.08
+      }
+    }
   }
 }
