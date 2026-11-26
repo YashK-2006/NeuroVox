@@ -62,3 +62,8 @@ htmlcov/
 temp.wav
 temp_*.wav
 scratch/
+
+# Local subject profiles, SQLite sidecars, and consented audio
+/data/subjects.db
+/data/subjects.db-*
+/data/recordings/

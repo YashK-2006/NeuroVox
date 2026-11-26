@@ -2,6 +2,7 @@
 from typing import Any, Dict
 
 import numpy as np
+import parselmouth
 
 from src.audio_source import AudioSource
 from src.features.audio import extract_parselmouth_features
@@ -16,11 +17,16 @@ def run_screening_pipeline(
     config: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Run quality gate, acoustic extraction, and Track B screening via AudioSource."""
+    result = screen_sound(source.get_sound(), model, threshold, config)
+    result["source_name"] = source.source_name
+    return result
+
+
+def screen_sound(sound: parselmouth.Sound, model: Any, threshold: float, config=None) -> Dict[str, Any]:
+    """Screen an acquired waveform so the caller can also archive that exact capture."""
     config = config or load_config()
-    sound = source.get_sound()
     quality: AudioQualityReport = check_audio_quality(sound, config=config)
     result: Dict[str, Any] = {
-        "source_name": source.source_name,
         "quality": quality,
         "features": None,
         "pd_probability": None,

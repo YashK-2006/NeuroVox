@@ -7,6 +7,8 @@ Multi-tab layout:
 3. Model Insights (Benchmark table, validation schemes, SHAP)
 4. About & Limitations (Demographics, domain shift, disclaimers)
 """
+import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -25,6 +27,7 @@ from app.components.tab_progression import render_progression_tab
 from app.components.tab_screening import render_screening_tab
 from app.components.tab_signal_view import render_signal_view_tab
 from src.utils.config import load_config
+from src.data.subject_store import SubjectStore
 
 # Page configuration
 st.set_page_config(
@@ -39,14 +42,26 @@ apply_custom_css()
 
 
 @st.cache_resource
-def load_models(artifacts_dir: Path):
-    """Load serialized models with resource caching."""
-    prog_model_path = artifacts_dir / "progression_model.joblib"
-    scr_model_path = artifacts_dir / "screening_model.joblib"
+def _load_progression(path):
+    return joblib.load(path)
 
-    prog_model = joblib.load(prog_model_path) if prog_model_path.is_file() else None
-    scr_model = joblib.load(scr_model_path) if scr_model_path.is_file() else None
-    return prog_model, scr_model
+
+@st.cache_resource
+def _load_screening(path, modified_ns):
+    # Hash exactly the bytes passed to joblib so saved results identify their model.
+    payload = path.read_bytes()
+    return joblib.load(io.BytesIO(payload)), "sha256:" + hashlib.sha256(payload).hexdigest()
+
+
+def screening_artifact(artifacts_dir):
+    path = artifacts_dir / "screening_model.joblib"
+    return _load_screening(path, path.stat().st_mtime_ns) if path.is_file() else (None, "")
+
+
+def load_models(artifacts_dir: Path):
+    prog_path = artifacts_dir / "progression_model.joblib"
+    progression = _load_progression(prog_path) if prog_path.is_file() else None
+    return progression, screening_artifact(artifacts_dir)[0]
 
 
 @st.cache_data
@@ -74,11 +89,23 @@ def main():
     figures_dir = Path(config["paths"]["figures_dir"])
     tele_features_path = Path(config["paths"]["processed_data_dir"]) / "telemonitoring_features.parquet"
 
-    prog_model, scr_model = load_models(artifacts_dir)
+    prog_path = artifacts_dir / "progression_model.joblib"
+    prog_model = _load_progression(prog_path) if prog_path.is_file() else None
+    scr_model, model_version = screening_artifact(artifacts_dir)
     metrics_data, feature_names = load_metadata_and_features(artifacts_dir)
 
     # 1. Header & Dynamic Stat Cards
     render_hero_banner()
+    screening = metrics_data.get("track_b_screening", {})
+    auroc = screening.get("metrics_at_nested_threshold", {}).get("auroc")
+    n_subjects = screening.get("n_subjects")
+    notice = "Research prototype, not a medical device or diagnosis."
+    if auroc is not None and n_subjects:
+        notice += (f" Screening accuracy is close to chance on current training data "
+                   f"(AUROC ~{auroc:.2f}, {n_subjects} subjects).")
+    else:
+        notice += " Screening validation metrics are unavailable."
+    st.warning(notice)
     render_stat_cards(metrics_data)
 
     # 2. Sidebar
@@ -101,7 +128,7 @@ def main():
 
     # 3. Main Multi-Tab Interface
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "🎙️ Voice Screening",
+        "Subjects & voice screening",
         "📈 Progression Explorer",
         "🔬 Signal View",
         "📊 Model Insights",
@@ -109,10 +136,7 @@ def main():
     ])
 
     with tab1:
-        if scr_model is not None:
-            render_screening_tab(scr_model, metrics_data, artifacts_dir)
-        else:
-            st.error("Screening model artifact missing. Please run `python scripts/train_screening.py`.")
+        render_screening_tab(scr_model, metrics_data, SubjectStore(), model_version)
 
     with tab2:
         if prog_model is not None:

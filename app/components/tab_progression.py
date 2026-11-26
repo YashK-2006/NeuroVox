@@ -350,7 +350,7 @@ def render_progression_tab(progression_model, feature_names: list, tele_features
             nominal_coverage_pct=90.0,
             quality_status="PASS",
             quality_metrics={"snr_db": 28.5, "voiced_fraction": 0.88, "duration_s": 3.4, "sample_rate": 44100},
-            history_df=active_patient_df,
+            history_df=active_patient_df.assign(predicted_updrs=point_preds),
             top_shap_drivers=top_shap_sample,
             cusum_alarm=cusum_res.alarm_active,
             cusum_message=cusum_res.alarm_summary,

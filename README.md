@@ -379,11 +379,15 @@ cd NeuroVox
 make setup
 ```
 
-### 7.2 Run the Interactive Clinical App
+### 7.2 Run the research app
 ```bash
 make app
 # Launches Streamlit dashboard at http://localhost:8501
 ```
+
+In **Subjects & voice screening**, add a pseudonym code, record consent, then select the subject. Upload a WAV or use browser capture and choose **Screen and save**. PASS and WARN recordings appear in the subject profile with the screening indicator, probability and quality flag. REJECT recordings are discarded. The chart shows change from this subject's baseline (the first accepted recording).
+
+Profiles live on the Streamlit host in `data/subjects.db` and accepted audio in `data/recordings/`. Keep names and identifying details out of codes and notes. Voice can identify a person even when their code is pseudonymous. Use this local research app on a trusted host. The profile lets you export one subject's CSV or confirm deletion of their profile and WAVs. Keep downloaded CSVs private and delete exported copies separately. The indicator is for research use only. Raspberry Pi and USB microphone capture are **PENDING HARDWARE**.
 
 ### 7.3 Reproduce the Entire Experimental Pipeline
 ```bash

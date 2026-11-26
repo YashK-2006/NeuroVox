@@ -1,189 +1,161 @@
-"""Tab 1: Voice Screening Classifier Component."""
+"""Subject profiles and single-recording voice screening."""
 from pathlib import Path
+import json
+import sqlite3
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import shap
 import streamlit as st
 
-from src.audio_source import BrowserMicSource
+from src.audio_source import BrowserMicSource, FileSource, WavBytesSource
+from src.data.subject_store import SEX_OPTIONS, SubjectStore
 from src.features.audio import FEATURE_NAMES
-from src.features.quality import QualityStatus
-from src.pipeline import run_screening_pipeline
-from src.utils.config import load_config
+
+TREND_FEATURES = {
+    "Jitter (percentage points)": ("MDVP:Jitter(%)", 100),
+    "Shimmer (percentage points)": ("MDVP:Shimmer", 100),
+    "HNR (dB)": ("HNR", 1),
+    "PPE estimate (bits)": ("PPE", 1),
+}
 
 
-def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Path):
-    """Render Tab 1: Vocal Screening (PD vs Healthy)."""
-    st.markdown("### 🎙️ Voice Biomarker Screening (Sustained Vowel `/a/`)")
-    st.write(
-        "Upload or record a 3–5 second sustained phonation of the vowel sound **'aaah'**. "
-        "The model trims recording transients, normalizes acoustic loudness to 70 dB SPL, "
-        "and extracts 16 clinical vocal perturbation features via Parselmouth/Praat."
-    )
-
-    opt_thresh = metrics_data.get("track_b_screening", {}).get("optimal_threshold", 0.64)
-
-    # Audio input choices
-    col_input1, col_input2 = st.columns([1, 1])
-    with col_input1:
-        st.markdown("**Option A: Microphone Recording**")
-        recorded_audio = st.audio_input("Record yourself saying 'aaaah' for 3–5 seconds")
-    with col_input2:
-        st.markdown("**Option B: File Upload**")
-        uploaded_file = st.file_uploader("Upload a .wav file", type=["wav"])
-
-    # Quick demo audio loader
-    sample_wav = Path("data/sample_audio.wav")
-    use_sample = False
-    if sample_wav.is_file():
-        if st.button("🎵 Load Demo Sustained Vowel Sample (220 Hz Synthetic)", type="secondary"):
-            use_sample = True
-
-    active_audio_bytes = None
-    if recorded_audio is not None:
-        active_audio_bytes = recorded_audio.getvalue()
-    elif uploaded_file is not None:
-        active_audio_bytes = uploaded_file.getvalue()
-    elif use_sample and sample_wav.is_file():
-        with open(sample_wav, "rb") as f:
-            active_audio_bytes = f.read()
-        st.info("Loaded demo synthetic sample recording.")
-
-    if active_audio_bytes:
-        st.audio(active_audio_bytes, format="audio/wav")
-
-        if st.button("🔍 Extract Biomarkers & Screen Voice", type="primary"):
-            try:
-                audio_source = BrowserMicSource(active_audio_bytes)
-                pipeline_result = run_screening_pipeline(
-                    audio_source,
-                    screening_model,
-                    opt_thresh,
-                    config=load_config(),
-                )
-                quality = pipeline_result["quality"]
-                st.markdown("---")
-                st.markdown("#### Audio Quality Validation Report")
-
-                q_c1, q_c2, q_c3, q_c4 = st.columns(4)
-                with q_c1:
-                    if quality.status == QualityStatus.PASS:
-                        st.success(f"Status: **{quality.status.value}**")
-                    elif quality.status == QualityStatus.WARN:
-                        st.warning(f"Status: **{quality.status.value}**")
-                    else:
-                        st.error(f"Status: **{quality.status.value}**")
-                with q_c2:
-                    st.metric("Estimated SNR", f"{quality.estimated_snr_db:.1f} dB")
-                with q_c3:
-                    st.metric("Voiced Fraction", f"{quality.voiced_fraction*100:.1f}%")
-                with q_c4:
-                    st.metric("Duration", f"{quality.duration_sec:.2f} s")
-
-                if quality.warnings:
-                    for w in quality.warnings:
-                        st.warning(f"⚠️ {w}")
-
-                if pipeline_result["status"] == "REJECTED":
-                    for r in quality.rejection_reasons:
-                        st.error(f"❌ {r}")
-                    st.error(
-                        "🛑 **Prediction Aborted:** The audio recording failed pre-inference quality checks. "
-                        "The model will never silently predict on corrupted, unvoiced, clipped, or noisy audio. "
-                        "Please re-record a sustained 'aaah' for 3–5 seconds in a quiet room."
-                    )
-                    return
-
-                with st.spinner("Extracting Praat acoustic biomarkers and running calibrated screening pipeline..."):
-                    features = pipeline_result["features"]
-                    readable = pipeline_result["readable_features"]
-                    pd_prob = pipeline_result["pd_probability"]
-                    prediction = pipeline_result["prediction"]
-
-                st.markdown("---")
-                st.markdown("#### Clinical Voice Analysis Results")
-
-                col_res, col_bio = st.columns([1.2, 1])
-
-                with col_res:
-                    if prediction == 1:
-                        st.markdown(f"""
-                        <div class="result-pd">
-                            <b>⚠️ Parkinson's-Consistent Vocal Pattern Detected</b><br>
-                            Calibrated PD Likelihood: <b>{pd_prob * 100:.1f}%</b><br>
-                            Decision Threshold: <b>{opt_thresh * 100:.1f}%</b>
-                        </div>
-                        """, unsafe_allow_html=True)
-                    else:
-                        st.markdown(f"""
-                        <div class="result-healthy">
-                            <b>✅ Healthy Vocal Pattern Detected</b><br>
-                            Calibrated Healthy Likelihood: <b>{(1 - pd_prob) * 100:.1f}%</b><br>
-                            PD Likelihood: <b>{pd_prob * 100:.1f}%</b> (Below {opt_thresh * 100:.1f}% threshold)
-                        </div>
-                        """, unsafe_allow_html=True)
-
-                    st.write("")
-                    st.progress(float(pd_prob))
-                    st.caption(f"Calibrated Probability Score: {pd_prob * 100:.1f} / 100")
-
-                    # Confidence note based on calibrated probability
-                    margin = abs(pd_prob - opt_thresh)
-                    if margin > 0.20:
-                        conf_level = "High"
-                    elif margin > 0.08:
-                        conf_level = "Moderate"
-                    else:
-                        conf_level = "Borderline (Near Decision Boundary)"
-                    st.info(f"**Confidence Assessment:** {conf_level} (Margin: {margin * 100:.1f} points)")
-
-                with col_bio:
-                    st.markdown("**Extracted Acoustic Biomarkers**")
-                    for k, v in readable.items():
-                        st.markdown(f"<span style='color:#64748B;font-size:0.82rem'>{k}</span><br><b>{v}</b>", unsafe_allow_html=True)
-
-                # Local SHAP explanation for this recording
-                st.markdown("---")
-                st.markdown("#### Local Feature Attribution (SHAP)")
-                st.caption("Shows how each vocal acoustic biomarker pushed the prediction score higher (red) or lower (blue).")
-
-                # Extract base random forest estimator from calibrated pipeline
+def _add_subject(store):
+    with st.expander("Add subject"):
+        with st.form("add_subject", clear_on_submit=True):
+            code = st.text_input("Pseudonym code", help="Use a study code such as NV-001. Omit real names.")
+            age = st.number_input("Age in years (optional)", 0, 120, value=None, step=1)
+            sex = st.selectbox("Sex", SEX_OPTIONS)
+            notes = st.text_area("Research notes (optional)", help="Omit names and identifying details.")
+            consent = st.checkbox("The subject consents to local storage of their profile, voice and screening results.")
+            if st.form_submit_button("Save subject"):
                 try:
-                    rf_est = screening_model.calibrated_classifiers_[0].estimator.named_steps["rf"]
-                    scaler = screening_model.calibrated_classifiers_[0].estimator.named_steps["scaler"]
-                    feat_scaled = scaler.transform([features])
-                    explainer = shap.TreeExplainer(rf_est)
-                    shap_vals = explainer.shap_values(feat_scaled)
-                    
-                    # For binary classifier, class 1 shap values
-                    if isinstance(shap_vals, list):
-                        s_vals = shap_vals[1][0]
-                    elif len(shap_vals.shape) == 3:
-                        s_vals = shap_vals[0, :, 1]
-                    else:
-                        s_vals = shap_vals[0]
+                    subject_id = store.add_subject(code, age, sex, notes, consent)
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state["selected_subject"] = subject_id
+                    st.success("Subject added.")
 
-                    shap_series = pd.Series(s_vals, index=FEATURE_NAMES).sort_values(key=abs, ascending=False).head(10)
 
-                    fig, ax = plt.subplots(figsize=(9, 4.5))
-                    colors = ["#E74C3C" if v > 0 else "#1C6E63" for v in shap_series.values[::-1]]
-                    ax.barh(shap_series.index[::-1], shap_series.values[::-1], color=colors)
-                    ax.axvline(0, color="#333333", linestyle="--", linewidth=0.8)
-                    ax.set_title("Local SHAP Contributions to Parkinson's Probability", fontsize=11, fontweight="bold")
-                    ax.set_xlabel("SHAP Value (Positive = Pushes toward PD classification)", fontsize=10)
-                    plt.tight_layout()
-                    st.pyplot(fig)
-                    plt.close(fig)
-                except Exception as e:
-                    st.caption(f"SHAP local plot generation note: {e}")
+def _new_recording(store, subject, model, threshold, version):
+    subject_id = subject["subject_id"]
+    st.subheader("New recording")
+    st.caption("Screen one sustained ‘aaah’. The quality gate runs before the 16-feature screening model.")
+    mode = st.radio("Audio input", ["Upload WAV", "Browser microphone", "Sample WAV"],
+                    horizontal=True, key=f"source_{subject_id}")
+    with st.form(f"capture_{subject_id}_{mode}", clear_on_submit=True):
+        if mode == "Upload WAV":
+            audio = st.file_uploader("Choose a WAV", type=["wav"], key=f"wav_{subject_id}")
+        elif mode == "Browser microphone":
+            audio = st.audio_input("Record a sustained vowel", key=f"mic_{subject_id}")
+        else:
+            st.caption("The synthetic example will be saved to the selected profile.")
+        submitted = st.form_submit_button(f"Screen and save for {subject['pseudonym_code']}")
+    if not submitted:
+        return
+    if mode != "Sample WAV" and audio is None:
+        st.warning("Provide a recording first.")
+        return
+    try:
+        if mode == "Sample WAV":
+            source = FileSource(Path(__file__).resolve().parents[2] / "data/sample_audio.wav")
+        elif mode == "Browser microphone":
+            source = BrowserMicSource(audio.getvalue())
+        else:
+            source = WavBytesSource(audio.getvalue())
+        result = store.screen_and_save(subject_id, source, model, threshold, version)
+    except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
+        st.error(f"Could not save this recording. {exc}")
+        return
+    quality = result["quality"]
+    if result["status"] == "REJECTED":
+        st.error("Quality REJECT. " + " ".join(quality.rejection_reasons))
+        return
+    st.success(f"Screening indicator: {result['screening_label']} · "
+               f"Probability {result['pd_probability']:.1%} · Quality {quality.status.value}")
+    for warning in quality.warnings:
+        st.warning(warning)
+    with st.expander("Acoustic measurements"):
+        st.table(result["readable_features"])
 
-                st.markdown("""
-                <div class="disclaimer-box">
-                    🎓 <b>Academic Research Disclaimer:</b> This result is produced by an academic machine learning prototype 
-                    trained on small public datasets under controlled recording conditions. It is NOT a medical diagnosis. 
-                    Please consult a neurologist for any clinical questions.
-                </div>
-                """, unsafe_allow_html=True)
 
-            except Exception as e:
-                st.error(f"Could not process audio recording: {e}")
+def _explain_recording(model, features):
+    """Show the local contributions for one forest underlying the calibrated model."""
+    pipeline = model.calibrated_classifiers_[0].estimator
+    scaled = pipeline.named_steps["scaler"].transform([[features[name] for name in FEATURE_NAMES]])
+    values = shap.TreeExplainer(pipeline.named_steps["rf"]).shap_values(scaled)
+    contributions = values[1][0] if isinstance(values, list) else np.asarray(values)[0, :, 1]
+    ranked = pd.Series(contributions, index=FEATURE_NAMES).sort_values(key=abs).tail(10)
+    fig, ax = plt.subplots()
+    ranked.plot.barh(ax=ax)
+    ax.set_xlabel("Contribution to the underlying forest score")
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+def _profile(store, subject, model, version):
+    subject_id = subject["subject_id"]
+    rows = store.recordings(subject_id)
+    st.subheader("Subject profile")
+    st.text(f"{subject['pseudonym_code']} · Age {subject['age'] if subject['age'] is not None else 'unspecified'}"
+            f" · Sex {subject['sex']} · Consent given · Created {subject['created_at']}")
+    if subject["notes"]:
+        st.text(subject["notes"])
+    if rows:
+        table = pd.DataFrame(rows).rename(columns={
+            "recorded_at": "Recorded (UTC)", "quality_flag": "Quality",
+            "screening_label": "Screening indicator", "screening_probability": "Probability",
+        })
+        st.dataframe(table[["Recorded (UTC)", "Quality", "Screening indicator", "Probability"]],
+                     hide_index=True)
+        features = [json.loads(row["features_json"]) for row in rows]
+        st.markdown("**Change from this subject's baseline**")
+        st.caption("Each value is the difference from the first accepted recording. PPE is a profile-only estimate.")
+        feature = st.selectbox("Trend feature", TREND_FEATURES.keys(), key=f"trend_{subject_id}")
+        name, scale = TREND_FEATURES[feature]
+        values = pd.Series([row.get(name) for row in features], dtype="float64")
+        if pd.isna(values.iloc[0]):
+            st.info("This feature was unavailable in the baseline recording.")
+        else:
+            trend = pd.DataFrame({"Recorded (UTC)": pd.to_datetime(table["Recorded (UTC)"], format="ISO8601"),
+                                  feature: (values - values.iloc[0]) * scale})
+            st.line_chart(trend, x="Recorded (UTC)", y=feature)
+            st.dataframe(trend, hide_index=True)
+        if model is not None and rows[-1]["model_version"] == version and st.checkbox(
+            "Explain latest recording with SHAP", key=f"explain_{subject_id}"
+        ):
+            _explain_recording(model, features[-1])
+    else:
+        st.info("The first accepted recording establishes this subject's baseline.")
+
+    st.download_button("Export subject CSV", store.export_csv(subject_id),
+                       file_name=f"{subject['pseudonym_code']}.csv", mime="text/csv", key=f"csv_{subject_id}")
+    with st.expander("Delete subject"):
+        confirmed = st.checkbox(f"Delete {subject['pseudonym_code']}, their recordings and WAV files.",
+                                key=f"confirm_delete_{subject_id}")
+        if st.button("Permanently delete subject", disabled=not confirmed, key=f"delete_{subject_id}"):
+            store.delete_subject(subject_id)
+            st.rerun()
+
+
+def render_screening_tab(model, metrics, store: SubjectStore, model_version: str):
+    _add_subject(store)
+    subjects = {s["subject_id"]: s for s in store.list_subjects()}
+    if not subjects:
+        st.info("Add a subject with consent to start recording.")
+        return
+    selected = st.selectbox("Subject", list(subjects), key="selected_subject",
+                            format_func=lambda key: subjects[key]["pseudonym_code"])
+    subject = subjects[selected]
+    threshold = metrics.get("track_b_screening", {}).get("mean_nested_threshold")
+    if model is None or threshold is None:
+        st.warning("New recording requires the screening model and its decision threshold.")
+    else:
+        _new_recording(store, subject, model, threshold, model_version)
+    _profile(store, subject, model, model_version)
+    st.caption("Raspberry Pi and USB microphone integration: PENDING HARDWARE.")

@@ -192,13 +192,16 @@ Launch the application:
 ```bash
 make app
 ```
-The browser opens automatically at `http://localhost:8501`. The application uses a custom teal gradient theme (`#0F3D3E` to `#1C6E63`, Inter + Space Grotesk fonts) and features 4 dedicated tabs:
+Open `http://localhost:8501`.
 
-### Tab 1: Vocal Screening (Live Audio & .wav Upload)
-- **Record or Upload:** Record 3–5 seconds of sustained `/a/` vowel phonation via microphone or upload an uncompressed `.wav` file (a synthetic demo file is provided at [`data/sample_audio.wav`](file:///Volumes/YK's%20Space/Major_Project/data/sample_audio.wav)).
-- **Acoustic Signal Processing:** Runs standardized Parselmouth feature extraction (0.2s onset/offset trim, 70 dB SPL scaling, pitch range $[75, 500]$ Hz).
-- **Calibrated Prediction Gauge:** Displays Platt-calibrated Parkinson's probability against the optimal decision threshold ($\theta = 0.64$).
-- **Local Feature Waterfall:** Displays SHAP attributions explaining which acoustic features drove the screening decision for that specific recording.
+### Subjects & voice screening
+
+1. Open **Add subject**, enter a study code, fill in the optional demographics or notes, and record consent for local storage of the profile, voice and screening results. Keep names and identifying information out of every field.
+2. Select the code, choose a WAV upload, browser microphone or sample WAV, then choose **Screen and save**. The app checks the audio before extracting the 16 screening features. PASS and WARN recordings are saved with their quality flag, probability, indicator and model identifier. REJECT returns quality feedback and discards the recording.
+3. Open the subject profile and select jitter, shimmer, HNR or the PPE estimate to see **change from this subject's baseline**. The first accepted recording defines zero. Jitter and shimmer use percentage-point differences, HNR uses dB and PPE uses bits. The local PPE estimate uses the entropy of a whitened Praat pitch contour. It is an additional profile measurement and has no input to the screening model. An unavailable baseline remains blank. [Pitch period entropy method](https://pmc.ncbi.nlm.nih.gov/articles/PMC3051371/)
+4. **Export subject CSV** downloads that profile's demographics, notes, accepted recording metadata and feature values. **Delete subject** requires confirmation and removes the local profile, recording rows and WAV files. Downloaded CSVs and backups require separate deletion.
+
+The SQLite file (`data/subjects.db`) and WAV directory (`data/recordings/`) reside on the Streamlit host. Git ignores both. Run the app on a trusted local machine, restrict access to the data directory and treat voices and CSVs as sensitive even with pseudonyms. The notice above the tabs reports the validation AUROC and cohort size from the metrics artifact. Screening is for research use only. Raspberry Pi and USB microphone capture are **PENDING HARDWARE**.
 
 ### Tab 2: Longitudinal Progression Explorer
 - **Interactive Patient Selector:** Choose from any of the $42$ longitudinal telemonitoring patients.

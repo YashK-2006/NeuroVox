@@ -12,6 +12,7 @@ from typing import Optional, Tuple, Union
 
 import numpy as np
 import parselmouth
+import soundfile as sf
 
 
 class AudioSource(ABC):
@@ -56,10 +57,10 @@ class FileSource(AudioSource):
         return samples, sr
 
 
-class BrowserMicSource(AudioSource):
-    """Audio source ingesting audio bytes recorded through browser Streamlit frontend."""
+class WavBytesSource(AudioSource):
+    """Decode an uploaded WAV without retaining its original filename."""
 
-    def __init__(self, audio_bytes: Union[bytes, io.BytesIO], label: str = "browser_mic"):
+    def __init__(self, audio_bytes: Union[bytes, io.BytesIO], label: str = "wav_upload"):
         self.label = label
         if isinstance(audio_bytes, io.BytesIO):
             self.bytes_data = audio_bytes.getvalue()
@@ -67,21 +68,32 @@ class BrowserMicSource(AudioSource):
             self.bytes_data = bytes(audio_bytes)
 
         if len(self.bytes_data) == 0:
-            raise ValueError("Browser audio stream is empty (0 bytes received).")
+            raise ValueError("WAV stream is empty (0 bytes received).")
 
     @property
     def source_name(self) -> str:
-        return f"BrowserMicSource({self.label})"
+        return f"{type(self).__name__}({self.label})"
 
     def get_sound(self) -> parselmouth.Sound:
-        # Parselmouth can read directly from memory buffer
-        return parselmouth.Sound(self.bytes_data)
+        # Decode the WAV container. Passing bytes to Sound directly can be
+        # interpreted as a filename, and an upload name can contain identifiers.
+        with sf.SoundFile(io.BytesIO(self.bytes_data)) as wav:
+            if wav.format not in {"WAV", "WAVEX", "RF64"}:
+                raise ValueError("Please provide a WAV recording.")
+            return parselmouth.Sound(wav.read(always_2d=True).T, wav.samplerate)
 
     def get_audio_data(self) -> Tuple[np.ndarray, int]:
         sound = self.get_sound()
         samples = sound.values[0].astype(np.float32)
         sr = int(sound.sampling_frequency)
         return samples, sr
+
+
+class BrowserMicSource(WavBytesSource):
+    """A WAV returned by Streamlit browser capture."""
+
+    def __init__(self, audio_bytes, label="browser_mic"):
+        super().__init__(audio_bytes, label)
 
 
 class UsbMicSource(AudioSource):

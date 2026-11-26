@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir \
     lightgbm \
     optuna \
     praat-parselmouth \
+    soundfile \
     shap \
     statsmodels \
     streamlit \
