@@ -1061,12 +1061,14 @@
   },
   "explainability": {
     "stability": {
-      "mean_spearman_rho": 0.7728,
-      "std_spearman_rho": 0.0459,
-      "mean_kendall_tau": 0.6268,
-      "std_kendall_tau": 0.0422,
+      "mean_spearman_rho": 0.7816,
+      "std_spearman_rho": 0.0404,
+      "mean_kendall_tau": 0.6402,
+      "std_kendall_tau": 0.0344,
       "n_fold_comparisons": 10
     },
+    "global_shap_records": 5875,
+    "global_shap_sampling": "all records",
     "top_5_base_biomarkers": {
       "DFA": 1.7619921293857974,
       "NHR": 1.2184470791412068,

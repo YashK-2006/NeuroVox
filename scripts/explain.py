@@ -11,12 +11,18 @@ Generates:
 7. Permutation importance vs SHAP consistency check
 """
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 from typing import Any
 
-import joblib
+mpl_config_dir = Path(os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "neurovox-matplotlib")))
+mpl_config_dir.mkdir(parents=True, exist_ok=True)
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import joblib
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -42,8 +48,7 @@ plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.
 
 
 def plot_beeswarm_summary(explanation: shap.Explanation, out_path: Path, max_display: int = 15):
-    """Save SHAP global beeswarm plot."""
-    fig = plt.figure(figsize=(10, 8))
+    """Save SHAP's global beeswarm plot."""
     shap.plots.beeswarm(explanation, max_display=max_display, show=False)
     plt.title("SHAP Global Summary: Feature Impact on motor_UPDRS Predictions", fontsize=12, fontweight="bold", pad=12)
     plt.tight_layout()
@@ -184,7 +189,7 @@ def main():
     y = df_feat["target_t1_nowcast"].values
     groups = df_feat["subject#"].values
 
-    logger.info(f"Computing SHAP TreeExplainer across {len(X)} records...")
+    logger.info(f"Computing SHAP TreeExplainer across all {len(X)} records...")
     explainer, shap_values, explanation = compute_shap_values(model, X, feature_names)
 
     # 1. Global Beeswarm & Bar Plots
@@ -222,6 +227,8 @@ def main():
 
     metrics_data["explainability"] = {
         "stability": stability_metrics,
+        "global_shap_records": int(len(X)),
+        "global_shap_sampling": "all records",
         "top_5_base_biomarkers": biomarker_series.head(5).to_dict(),
         "temporal_pattern_contributions": pattern_series.to_dict()
     }

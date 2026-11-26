@@ -3,6 +3,7 @@ PYTHON := .venv/bin/python
 PIP := .venv/bin/pip
 STREAMLIT := .venv/bin/streamlit
 PYTEST := .venv/bin/pytest
+export MPLBACKEND := Agg
 
 .PHONY: help setup fetch eda test train-progression train-screening robustness sensitivity benchmark-onnx explain evaluate run-log app docker-build docker-run all clean
 
@@ -51,7 +52,7 @@ benchmark-onnx:
 	$(PYTHON) scripts/benchmark_onnx.py
 
 explain:
-	$(PYTHON) scripts/explain.py
+	NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(PYTHON) scripts/explain.py
 
 evaluate:
 	$(PYTHON) scripts/evaluate.py

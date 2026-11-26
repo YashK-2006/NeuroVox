@@ -1,6 +1,8 @@
 """Time-aware explainability and SHAP attribution for Parkinson's progression (Track A)."""
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -114,10 +116,9 @@ def compute_shap_rank_stability(
         m = lgb.LGBMRegressor(n_estimators=80, max_depth=5, learning_rate=0.05, random_state=random_state, verbose=-1)
         m.fit(X_tr_s, y_tr)
 
-        # TreeExplainer on validation split (or subsample for speed)
-        sub_te = X_te_s if len(X_te_s) <= 250 else X_te_s[:250]
+        # Use every row in the held-out subject fold for full-cohort stability.
         explainer = shap.TreeExplainer(m)
-        sv = explainer.shap_values(sub_te)
+        sv = explainer.shap_values(X_te_s)
         fold_importances.append(np.mean(np.abs(sv), axis=0))
 
     # Compute pairwise Spearman and Kendall rank correlations between folds

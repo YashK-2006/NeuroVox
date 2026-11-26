@@ -1,6 +1,8 @@
 """Signal View Tab: High-resolution acoustic waveform, glottal pulse, and cycle perturbation explorer."""
 from pathlib import Path
 import tempfile
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st

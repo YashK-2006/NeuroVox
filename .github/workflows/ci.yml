@@ -9,6 +9,8 @@ on:
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
     strategy:
       matrix:
         python-version: ["3.12"]
