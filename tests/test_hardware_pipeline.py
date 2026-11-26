@@ -3,12 +3,14 @@ from pathlib import Path
 import sqlite3
 import pytest
 import numpy as np
+import joblib
 
 from src.audio_source import FileSource, UsbMicSource, BrowserMicSource
 from src.features.quality import check_audio_quality, QualityStatus
 from src.features.audio import extract_parselmouth_features
 from src.utils.config import load_config
 from scripts.record_session import run_kiosk_workflow
+import json
 
 
 def test_file_source_ingestion():
@@ -51,32 +53,33 @@ def test_quality_gates_from_config():
 
 def test_full_pipeline_through_audio_source_interface(tmp_path):
     wav_path = Path("data/sample_audio.wav")
-    onnx_path = Path("artifacts/progression_model.onnx")
-    features_json = Path("artifacts/progression_features.json")
-
-    if not onnx_path.is_file():
-        pytest.skip("ONNX model artifact not found.")
+    model_path = Path("artifacts/screening_model.joblib")
+    metrics_path = Path("artifacts/metrics.json")
+    assert model_path.is_file(), "Track B screening model artifact must exist"
 
     source = FileSource(wav_path)
     test_db = tmp_path / "test_kiosk.db"
+    model = joblib.load(model_path)
+    threshold = json.loads(metrics_path.read_text())["track_b_screening"]["mean_nested_threshold"]
 
     result = run_kiosk_workflow(
         source=source,
         patient_id=42,
         db_path=test_db,
-        onnx_model_path=onnx_path,
-        features_json_path=features_json
+        screening_model=model,
+        threshold=threshold,
     )
 
     assert result["status"] == "SUCCESS"
     assert result["patient_id"] == 42
-    assert result["predicted_updrs"] is not None
-    assert not np.isnan(result["predicted_updrs"])
+    assert result["pd_probability"] is not None
+    assert 0.0 <= result["pd_probability"] <= 1.0
+    assert result["prediction"] in (0, 1)
 
     # Verify SQLite entry
     with sqlite3.connect(test_db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT patient_id, source_name, quality_status, predicted_updrs FROM kiosk_sessions")
+        cursor.execute("SELECT patient_id, source_name, quality_status, pd_probability FROM kiosk_sessions")
         rows = cursor.fetchall()
         assert len(rows) == 1
         assert rows[0][0] == 42

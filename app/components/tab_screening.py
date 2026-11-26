@@ -1,13 +1,15 @@
 """Tab 1: Voice Screening Classifier Component."""
 from pathlib import Path
-import tempfile
 import matplotlib.pyplot as plt
 import numpy as np
 import shap
 import streamlit as st
 
-from src.features.audio import FEATURE_NAMES, extract_parselmouth_features
-from src.features.quality import check_audio_quality, QualityStatus
+from src.audio_source import BrowserMicSource
+from src.features.audio import FEATURE_NAMES
+from src.features.quality import QualityStatus
+from src.pipeline import run_screening_pipeline
+from src.utils.config import load_config
 
 
 def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Path):
@@ -51,13 +53,15 @@ def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Pat
         st.audio(active_audio_bytes, format="audio/wav")
 
         if st.button("🔍 Extract Biomarkers & Screen Voice", type="primary"):
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-                tmp.write(active_audio_bytes)
-                tmp_path = Path(tmp.name)
-
             try:
-                # Pre-inference acoustic quality screening
-                quality = check_audio_quality(tmp_path)
+                audio_source = BrowserMicSource(active_audio_bytes)
+                pipeline_result = run_screening_pipeline(
+                    audio_source,
+                    screening_model,
+                    opt_thresh,
+                    config=load_config(),
+                )
+                quality = pipeline_result["quality"]
                 st.markdown("---")
                 st.markdown("#### Audio Quality Validation Report")
 
@@ -80,7 +84,7 @@ def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Pat
                     for w in quality.warnings:
                         st.warning(f"⚠️ {w}")
 
-                if quality.status == QualityStatus.REJECT:
+                if pipeline_result["status"] == "REJECTED":
                     for r in quality.rejection_reasons:
                         st.error(f"❌ {r}")
                     st.error(
@@ -91,10 +95,10 @@ def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Pat
                     return
 
                 with st.spinner("Extracting Praat acoustic biomarkers and running calibrated screening pipeline..."):
-                    features, readable = extract_parselmouth_features(tmp_path)
-                    probs = screening_model.predict_proba([features])[0]
-                    pd_prob = float(probs[1])
-                    prediction = 1 if pd_prob >= opt_thresh else 0
+                    features = pipeline_result["features"]
+                    readable = pipeline_result["readable_features"]
+                    pd_prob = pipeline_result["pd_probability"]
+                    prediction = pipeline_result["prediction"]
 
                 st.markdown("---")
                 st.markdown("#### Clinical Voice Analysis Results")
@@ -183,6 +187,3 @@ def render_screening_tab(screening_model, metrics_data: dict, artifacts_dir: Pat
 
             except Exception as e:
                 st.error(f"Could not process audio recording: {e}")
-            finally:
-                if tmp_path.exists():
-                    tmp_path.unlink()

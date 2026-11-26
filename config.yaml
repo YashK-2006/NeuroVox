@@ -103,6 +103,7 @@ hardware:  # PENDING HARDWARE — defaults for development only
     sample_rate: 44100
     channels: 1
     bit_depth: 16
+    recording_duration_sec: 5.0  # PENDING HARDWARE: validate usable duration after mic selection
     device_name: "default"            # PENDING HARDWARE: ALSA capture device (e.g., "hw:1,0")
     gain_db: 0.0                      # PENDING HARDWARE: Hardware pre-amp gain calibrated for 70 dB SPL
     calibration_factor: 1.0           # PENDING HARDWARE: Microphone sensitivity scalar
