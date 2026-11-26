@@ -9,25 +9,25 @@
   "onnx_single_sample_inference": {
     "n_iterations": 10000,
     "warmup_iterations": 100,
-    "mean_latency_ms": 0.005,
-    "p50_latency_ms": 0.0049,
-    "p95_latency_ms": 0.0051,
-    "p99_latency_ms": 0.0059
+    "mean_latency_ms": 0.0049,
+    "p50_latency_ms": 0.0048,
+    "p95_latency_ms": 0.005,
+    "p99_latency_ms": 0.0055
   },
   "wav_screening_pipeline": {
     "pipeline": "FileSource -> config-driven quality gate -> 16-feature extraction -> Track B screening model",
     "n_iterations": 100,
     "warmup_iterations": 5,
-    "mean_latency_ms": 108.75,
-    "p50_latency_ms": 104.13,
-    "p95_latency_ms": 123.54,
-    "p99_latency_ms": 158.0
+    "mean_latency_ms": 108.15,
+    "p50_latency_ms": 104.92,
+    "p95_latency_ms": 117.99,
+    "p99_latency_ms": 182.15
   },
   "memory_profile": {
     "onnx_model_file_size_kb": 321.55,
-    "onnx_model_only_peak_rss_mb": 138.55,
-    "streamlit_app_process_tree_peak_rss_mb": 66.06,
-    "measurement_note": "Both RSS values are measured on the platform above; app RSS is the sampled aggregate for the Streamlit process tree."
+    "onnx_model_only_peak_rss_mb": 138.16,
+    "streamlit_app_session_peak_rss_mb": 445.06,
+    "measurement_note": "ONNX RSS is an isolated inference process. Streamlit RSS is measured in an isolated AppTest process that executes the UI and loads its models."
   },
   "target_edge_platform": {
     "hardware": "Raspberry Pi 4 Model B (4GB) [PENDING HARDWARE]",

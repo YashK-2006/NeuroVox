@@ -36,6 +36,9 @@ jobs:
           pip install -e ".[dev]"
           pip install onnx onnxruntime skl2onnx onnxmltools
 
+      - name: Fetch public UCI datasets
+        run: python scripts/fetch_data.py
+
       - name: Lint with Ruff
         run: |
           ruff check src/ tests/ scripts/ app/ --ignore E501,F401,F841 || true
@@ -43,6 +46,9 @@ jobs:
       - name: Run Test Suite
         run: |
           pytest tests/ -v --cov=src --cov-report=term-missing
+
+      - name: Check README metrics against artifacts
+        run: python scripts/check_metrics_docs.py
 
       - name: Verify Core Artifacts
         run: |

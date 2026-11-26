@@ -75,7 +75,7 @@ Machine learning applied to vocal dysarthria in Parkinson's Disease (PD) is heav
 
 <div align="center">
   <img src="assets/longitudinal_progression_concept.png" alt="NeuroVox Longitudinal Trajectory and Conformal Cone" width="100%" style="border-radius: 8px; margin: 15px 0;" />
-  <p><i>Figure 3: NeuroVox Time-Aware Longitudinal Architecture: Causal rolling feature extraction, 28-day forecast horizon, Jackknife+ conformal prediction intervals, and local TreeSHAP clinical attribution.</i></p>
+  <p><i>Figure 3: NeuroVox time-aware architecture with a 28-day forecast horizon, subject-grouped CV+ prediction intervals, and local TreeSHAP attribution.</i></p>
 </div>
 
 ### 🔄 Multi-Stage Operational Pipeline
@@ -94,8 +94,8 @@ Machine learning applied to vocal dysarthria in Parkinson's Disease (PD) is heav
                                  │ (PASS / WARN)
                                  ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│ STAGE 2: BIOMECHANICAL MDVP ACOUSTIC FEATURE EXTRACTION         │
-│ • 16 MDVP Parameters via Parselmouth/Praat (Jitter, Shimmer,    │
+│ STAGE 2: PRAAT/PARSELMOUTH ACOUSTIC APPROXIMATIONS               │
+│ • 16 approximations of the MDVP feature set (Jitter, Shimmer,    │
 │   HNR, NHR, Fundamental Frequency Fo, Fhi, Flo)                 │
 │ • Nonlinear Dysphonic Biomarkers: PPE, RPDE, DFA, Spread1/2, D2  │
 │ • Track B Extended: Cepstral Peak Prominence (CPPS) + 13 MFCCs  │
@@ -119,8 +119,8 @@ Machine learning applied to vocal dysarthria in Parkinson's Disease (PD) is heav
 │ STAGE 3: EXPLAINABILITY & DISTRIBUTION-FREE UNCERTAINTY         │
 │ • Dual-Perspective TreeSHAP: Local patient waterfall attributions│
 │   and global cross-fold rank stability (Spearman ρ = 0.773)     │
-│ • Jackknife+ Cross-Conformal Prediction: Finite-sample valid    │
-│   prediction intervals guaranteeing 90% empirical coverage      │
+│ • Subject-Grouped CV+ Prediction Intervals                     │
+│   (empirical coverage measured on held-out subject folds)        │
 └────────────────────────────────┬────────────────────────────────┘
                                  │
                                  ▼
@@ -164,7 +164,7 @@ All metrics below are generated directly by reproducible code with fixed random 
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | 🔒 **Persistence Baseline** *(Ceiling)* | $0.112 \pm 0.012$ | $0.716 \pm 0.129$ | $0.991$ | $0.994$ | $[0.10, 0.12]$ |
 | 📈 **Linear Extrapolation** | $0.732 \pm 0.168$ | $1.444 \pm 0.320$ | $0.963$ | $0.971$ | $[0.69, 0.77]$ |
-| 🏛️ **Linear Mixed Effects (LMM)†** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
+| **Population Fixed-Effect Regression (LMM unseen-subject mode)** | $7.111 \pm 0.760$ | $8.240 \pm 0.519$ | $-0.175$ | $0.165$ | $[7.02, 7.24]$ |
 | 📊 **Mean Baseline** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ | $[6.91, 7.31]$ |
 | ⚡ **LightGBM Regressor** | **$7.216 \pm 1.151$** | $8.480 \pm 0.995$ | $-0.273$ | $0.152$ | $[7.02, 7.42]$ |
 | 🌲 **Random Forest Regressor** | $7.268 \pm 1.242$ | $8.866 \pm 1.169$ | $-0.410$ | $0.197$ | $[7.06, 7.47]$ |
@@ -172,8 +172,7 @@ All metrics below are generated directly by reproducible code with fixed random 
 | 🔗 **ElasticNet CV** | $7.661 \pm 1.395$ | $8.982 \pm 1.510$ | $-0.405$ | $-0.015$ | $[7.45, 7.87]$ |
 
 > [!NOTE]
-> **† Note on LMM Equivalence to Training Mean:**  
-> On unseen test subjects in subject-wise CV, subject-specific random intercepts and slopes cannot be estimated. Predictions evaluate strictly via population fixed effects ($\hat{\boldsymbol{\beta}} \cdot \mathbf{x}_{\text{test}}$). Because individual baseline severity offsets dominate total variance (between-subject random intercept variance $= 42.20$) while voice perturbation fixed effects are negligible, population fixed-effect predictions on unseen subjects collapse to the training mean (MAE 7.111 vs Mean baseline 7.110). See [`docs/methods.md`](docs/methods.md) §5.
+> For held-out subjects, subject-specific random effects are unavailable and predictions use population fixed effects only. Its MAE is close to the training-mean baseline on this cohort, while its fold-mean Spearman correlation is 0.165; it does not equal the mean baseline in every metric. This is not a personalized mixed-effects result. See [`docs/methods.md`](docs/methods.md).
 
 > [!IMPORTANT]
 > **Framing Persistence as an Information-Advantaged Ceiling, Not a Competitor:**  
@@ -227,17 +226,17 @@ All metrics below are generated directly by reproducible code with fixed random 
 
 <br>
 
-#### 4.4 Jackknife+ Cross-Conformal Prediction Intervals (90% Nominal Confidence)
+#### 4.4 Subject-Grouped CV+ Prediction Intervals (90% Nominal Target)
 *Eliminating fold coverage volatility on held-out subjects across all test folds.*
 
 | Calibration Framework | Mean Empirical Coverage | Coverage SD Across Folds | Mean Interval Width | Minimum Fold Coverage |
 | :--- | :---: | :---: | :---: | :---: |
 | **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
-| **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
+| **Subject-Grouped 4-Fold CV+** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
 
 > [!WARNING]
 > **Clinical Utility Caveat on Conformal Interval Width:**  
-> While Jackknife+ cross-conformal prediction provides finite-sample coverage guarantees ($\ge 92.96\%$ in every held-out fold), the resulting mean interval width of **~40.0 UPDRS points** on a 0–108 motor scale is clinically uninformative for daily outpatient titration. This width reflects extreme between-patient baseline severity offsets rather than model error, confirming that personalized baseline calibration is essential.
+> This implementation uses 4-fold `GroupKFold` CV+ over subject groups; it is not classical leave-one-subject-out Jackknife+. The observed fold coverage was at least 92.96%, but that is an empirical result, not a guarantee. Mean interval width is **39.99 UPDRS points** on a 0–108 motor scale, which is clinically uninformative for daily outpatient titration.
 
 #### 4.5 Multi-Horizon Prognostic Sensitivity ($H = 7$ to $56$ Days, Predicting $\Delta \text{motor\_UPDRS}$)
 *Evaluating error growth across increasing prognostic horizons.*
@@ -270,12 +269,12 @@ All metrics below are generated directly by reproducible code with fixed random 
 ---
 
 ### 4.7 Track B: Voice Screening Classifier (UCI 174, 32 Subjects)
-*Evaluated under strict Subject-Wise GroupKFold ($k=5$) with Platt calibration and Nested Threshold Optimization.*
+*Evaluated under strict Subject-Wise GroupKFold ($k=5$) with Platt calibration and nested threshold selection. Mean nested threshold: 0.676.*
 
 | Evaluation Metric | Nested Decision Threshold ($\theta \approx 0.68$) | Default Decision Threshold ($\theta = 0.50$) |
 | :--- | :---: | :---: |
-| **AUROC** | **0.5346** [0.295, 0.780] *(Chance = 0.50)* | 0.5346 [0.295, 0.780] |
-| **PR-AUC** | **0.7809** *(PD Prev = 75.4% samples, 75.0% subjs)* | 0.7809 *(Baseline = 0.754)* |
+| **AUROC** | **0.5346** [0.2947, 0.7803] *(Chance = 0.50)* | 0.5346 [0.2947, 0.7803] |
+| **PR-AUC** | **0.7809** *(PD Prev = 75.38% samples, 75.00% subjects)* | 0.7809 *(Sample baseline = 0.7538)* |
 | **Balanced Accuracy** | **53.7%** [38.3%, 73.0%] | 52.2% [42.2%, 67.2%] |
 | **Sensitivity (Recall)** | **78.2%** [62.5%, 91.6%] | 87.8% [77.3%, 96.3%] |
 | **Specificity** | **29.2%** [0.0%, 66.7%] | 16.7% [0.0%, 44.5%] |
@@ -296,9 +295,9 @@ All metrics below are generated directly by reproducible code with fixed random 
 * An auxiliary classifier trained to distinguish sound-booth recordings (UCI 174) from home telemonitoring microphones (UCI 189) achieves **67.18% accuracy** using acoustic perturbation features alone.
 * In cross-dataset transfer (UCI 174 to Figshare, $N=81$):
   - **Raw Unharmonized Transfer:** AUROC = **0.4878** [95% CI: 0.3598, 0.6095]
-  - **Quantile Harmonized Transfer:** AUROC = **0.4692** [95% CI: 0.3433, 0.5886]
-  - An unharmonized RF classifies recording source (UCI vs. Figshare) with **94.47% accuracy**.
-* Non-linear quantile harmonisation reduces source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), successfully neutralizing hardware confounding.
+  - **Quantile-Harmonised Transfer:** AUROC = **0.4692** [95% CI: 0.3433, 0.5886]
+  - Quantile-harmonised source-classifier accuracy is **61.08%** [source-classification confidence interval not calculated].
+* Source-classification accuracy falls from **94.47% raw to 61.08% after quantile harmonisation**. This reduces source separability but remains above the 50% chance level and does not prove hardware bias has been removed.
 
 #### 4.9 Microphone Distortion & Noise Sensitivity Simulation
 
@@ -310,7 +309,7 @@ All metrics below are generated directly by reproducible code with fixed random 
 | **Mild Noise (20 dB SNR)**| Gaussian white noise | 0.3771 | -0.0691 | Negative (Healthy) |
 | **High Noise (12 dB SNR)**| Gaussian white noise | **0.8442** | **+0.3979** | ⚠️ **False-Positive Flip** |
 
-*Takeaway:* 70 dB intensity normalization guarantees exact invariance to microphone gain. However, elevated ambient background noise (12 dB SNR) inflates jitter and shimmer, causing false-positive diagnostic flips. This justifies our mandatory **automated signal quality gate**.
+*Takeaway:* In these synthetic distortion checks, tested gain changes produced unchanged output after 70 dB intensity normalization. This does not establish real-microphone invariance. The 12 dB SNR noise case changed the output and flipped the classification, supporting evaluation of the quality gate on real recordings (**PENDING HARDWARE**).
 
 </details>
 
@@ -333,35 +332,35 @@ To ensure clinician interpretability, NeuroVox incorporates dual-perspective **T
 
 ## 6. Edge Hardware & Telemedicine Deployment
 
-NeuroVox is architected for low-cost embedded edge deployment (outpatient kiosk or home telemonitoring). To guarantee maintainability and reproducibility, all audio ingestion is abstracted via the `AudioSource` interface (`src/audio_source.py`), ensuring the downstream screening gates, feature extraction, and ONNX models require zero changes when transitioning to physical hardware.
+NeuroVox provides a common `AudioSource` interface for WAV files and browser audio. The USB source remains a stub. File and browser screening use the same quality, feature, and classifier pipeline. Raspberry Pi capture, device drivers, and touchscreen kiosk behavior are **PENDING HARDWARE**.
 
 <div align="center">
   <img src="assets/slide10_edge_hardware.jpg" alt="Raspberry Pi Edge Hardware Architecture" width="95%" style="border-radius: 8px; margin: 15px 0;" />
-  <p><i>Figure 6: Standalone edge hardware architecture: Raspberry Pi 4 edge workstation, USB studio condenser microphone, local SQLite history store, and touchscreen clinician interface.</i></p>
+  <p><i>Figure 6: Conceptual edge architecture. Raspberry Pi, USB microphone, and touchscreen implementation are PENDING HARDWARE.</i></p>
 </div>
 
 ### 6.1 Hardware & Edge Benchmark Status Table
 
 > [!WARNING]
-> **Hardware Status Notice:** Physical Raspberry Pi 4 integration and calibrated USB microphone capture are scheduled for the next project phase in ~30 days. In this release, **all software sockets are hardware-ready**, and the benchmarks below were **measured on macOS Apple Silicon workstation, NOT on Raspberry Pi 4**. Physical edge metrics remain marked as `PENDING HARDWARE`. See [`docs/hardware_handoff.md`](docs/hardware_handoff.md) for the complete hardware bring-up checklist.
+> **Hardware Status Notice:** Pi deployment, USB microphone capture and calibration, and touchscreen kiosk operation are **PENDING HARDWARE**. Measurements below are on macOS Apple Silicon, **NOT on Raspberry Pi 4**. See [`docs/hardware_handoff.md`](docs/hardware_handoff.md).
+
+Measured platform: `macOS-27.2.1-arm64-arm-64bit`, Python 3.12.16.
 
 | Component / Metric | Status | Measured Value (Workstation) | Target Hardware (Pi 4 Kiosk) |
 | :--- | :---: | :---: | :---: |
-| **Audio Ingestion Sockets (`AudioSource`)** | ✅ IMPLEMENTED | `FileSource`, `BrowserMicSource` active | `UsbMicSource` (ALSA capture: **PENDING HARDWARE**) |
-| **Acoustic Quality Screening Gate** | ✅ IMPLEMENTED | Fully functional (`src/features/quality.py`) | Config-driven thresholds in `config.yaml` |
-| **ONNX Single-Sample Latency ($p50$)** | 📊 MEASURED | **0.0023 ms** ($2.3\,\mu\text{s}$, 405k/s) | Target: $<100\,\text{ms}$ (**PENDING HARDWARE**) |
-| **ONNX Latency ($p95$ / $p99$)** | 📊 MEASURED | **0.0025 ms** / **0.0027 ms** | Target: $<150\,\text{ms}$ (**PENDING HARDWARE**) |
-| **End-to-End Pipeline Latency ($p50$)** | 📊 MEASURED | **54.92 ms** (from WAV file) | Target: $<500\,\text{ms}$ (**PENDING HARDWARE**) |
-| **End-to-End Pipeline Latency ($p95$)** | 📊 MEASURED | **59.73 ms** | Target: $<750\,\text{ms}$ (**PENDING HARDWARE**) |
-| **Standalone Model Weights / Runtime RAM** | 📊 MEASURED | **321.5 KB** file / **$<45.0\,\text{MB}$** isolated engine | Target: $<45.0\,\text{MB}$ edge daemon |
-| **Full Interactive App Memory (Peak RSS)** | 📊 MEASURED | **141.2 – 265.5 MB** | Monolithic Python / Streamlit app + dataframes |
-| **Local Edge Telemetry Store** | ✅ IMPLEMENTED | SQLite schema verified (`scripts/record_session.py`) | Local offline store on MicroSD |
+| **Audio Sources** | IMPLEMENTED | File and browser audio; common screening pipeline | USB mic source: **PENDING HARDWARE** |
+| **Quality Gate Thresholds** | IMPLEMENTED | Config-driven; real-recording recalibration: **PENDING HARDWARE** | Pi/USB calibration: **PENDING HARDWARE** |
+| **ONNX Single-Sample Latency ($p50/p95/p99$)** | MEASURED on macOS, NOT Pi | **0.0048 / 0.0050 / 0.0055 ms** (10,000 calls after 100 warm-ups) | Pi timing: **PENDING HARDWARE** |
+| **WAV Screening Pipeline ($p50/p95/p99$)** | MEASURED on macOS, NOT Pi | **104.92 / 117.99 / 182.15 ms** (100 calls after 5 warm-ups) | USB capture/Pi timing: **PENDING HARDWARE** |
+| **ONNX Process Peak RSS** | MEASURED on macOS, NOT Pi | **138.16 MB** (isolated Python + ONNX Runtime + model process) | Pi process RSS: **PENDING HARDWARE** |
+| **Streamlit App Session Peak RSS** | MEASURED on macOS, NOT Pi | **445.06 MB** (AppTest process executes UI and loads models) | Pi app RSS: **PENDING HARDWARE** |
+| **Legacy ONNX Export/Benchmark Process Peak RSS** | MEASURED on macOS, NOT Pi | **263.64 MB** (Python process includes export/benchmark dependencies) | Pi process RSS: **PENDING HARDWARE** |
+| **USB Mic Acquisition / ALSA / Gain Calibration** | **PENDING HARDWARE** | Not measured | **PENDING HARDWARE** |
+| **CUSUM Calibration on Real Recordings** | **PENDING HARDWARE** | Existing thresholds are not calibrated on real mic recordings | **PENDING HARDWARE** |
+| **Touchscreen Kiosk Operation** | **PENDING HARDWARE** | Not implemented or measured | **PENDING HARDWARE** |
 
 > [!NOTE]
-> **Memory Specification Resolution:**  
-> Previous documentation noted both "$<45$ MB" and "$265.5$ MB" for memory. These measure two distinct runtime modes:
-> - **$<45.0$ MB:** The minimal memory footprint of the isolated ONNX model weights ($321.5$ KB) and lightweight ONNX Runtime engine in a headless edge kiosk daemon.
-> - **$265.5$ MB:** The peak Resident Set Size (RSS) of the full monolithic Python process hosting Streamlit, pandas dataframes, SciPy signal processing, and interactive visualization charts.
+> The previous `<45 MB` runtime estimate was not measured and is withdrawn. The isolated ONNX measurement includes Python, ONNX Runtime, and the model; the 263.64 MB legacy reading is from `benchmark_onnx.py`, whose process also loads export/benchmark dependencies. The Streamlit value is an isolated AppTest process that executes the UI and loads its models. All are host-only measurements and must not be extrapolated to a Pi.
 
 Detailed Linux ALSA configuration, audio interface udev rules, and automated systemd service units are provided in [`docs/pi_deployment.md`](docs/pi_deployment.md) and [`docs/hardware_handoff.md`](docs/hardware_handoff.md).
 
@@ -398,7 +397,7 @@ make all
 ### 7.4 Dockerized Deployment
 ```bash
 # Launch containerized multi-tab application via Docker Compose
-docker-compose -f docker/docker-compose.yml up --build
+docker compose -f docker/docker-compose.yml up --build
 ```
 
 ---
@@ -407,34 +406,23 @@ docker-compose -f docker/docker-compose.yml up --build
 
 ```text
 NeuroVox/
-├── README.md                          # Executive summary, visual diagrams & benchmarks
-├── guide.md                           # Comprehensive user and developer execution manual
-├── literature_review_zeroth.md        # Formative 2024-2025 literature review & gap analysis
-├── config.yaml                        # Central experimental & model hyperparameters
-├── Makefile                           # Unified automation targets (setup, test, train, app)
-├── pyproject.toml                     # Python package specifications and dependencies
-├── requirements.txt                   # Pinned dependency requirements
-├── Reviews/                           # Departmental presentation slides & SRM templates
-│   ├── Project_Review_0.pptx          # Official SRM ECE Review-0 presentation (10 slides)
-│   └── Template.pptx                  # Official SRM presentation master template
-├── assets/                            # High-resolution illustrative figures & schematics
-│   ├── intro_illustration.jpg         # Full pipeline medical illustration (Fig. 1)
-│   ├── subject_leakage_concept.png    # Validation harness & leakage schematic (Fig. 2)
-│   ├── longitudinal_progression_concept.png # Trajectory, forecast & conformal cone (Fig. 3)
-│   ├── slide4_biomarker_mechanics.jpg # Vocal fold anatomy & dysarthria mechanics (Fig. 4)
-│   └── slide10_edge_hardware.jpg      # Raspberry Pi 4 edge hardware workstation (Fig. 6)
-├── src/                               # Modular application source code
-│   ├── features/                      # Acoustic extraction, quality triage & causal features
-│   ├── models/                        # Baseline models, LightGBM progression & screening
-│   ├── explain/                       # Dual-perspective TreeSHAP stability modules
-│   └── utils/                         # Config loaders, metrics & conformal calibrators
-├── app/                               # Multi-tab clinical Streamlit web application
-│   ├── streamlit_app.py               # Main dashboard controller
-│   └── components/                    # Individual tabs (Screening, Progression, Insights)
-├── reports/figures/                   # Generated SHAP beeswarms, clustermaps & timelines
-├── artifacts/                         # Serialized ONNX models, scalers & metrics.json
-├── docker/                            # Dockerfile and Docker Compose configurations
-└── tests/                             # 19 automated unit and integration tests (100% pass)
+├── .github/workflows/ci.yml           # CI tests on pushes and pull requests
+├── README.md, guide.md                # Project overview and full user/developer guide
+├── CHANGELOG.md, LICENSE              # Release history and MIT license
+├── Makefile, Dockerfile                # Reproducible commands and root container build
+├── config.yaml, pyproject.toml         # Project configuration and package metadata
+├── app/                                # Streamlit app and UI components
+├── artifacts/                          # Models, metrics, and benchmark JSON
+├── assets/                             # Illustrations and presentation visuals
+├── data/                               # Sample WAV; raw/ and processed/ are gitignored
+├── docker/docker-compose.yml           # Compose service using the root Dockerfile
+├── docs/                               # Methods, data, model, and hardware handoff docs
+├── legacy/                             # Archived prototype
+├── notebooks/                          # Exploratory notebook(s)
+├── reports/figures/                    # Generated figures
+├── scripts/                            # Fetch, train, evaluate, explain, and benchmark commands
+├── src/                                # Audio sources, pipeline, features, models, utilities
+└── tests/                              # Unit and WAV-only integration tests
 ```
 
 ---
@@ -450,7 +438,7 @@ NeuroVox/
 | **Dataset Card** | [`docs/data_card.md`](docs/data_card.md) | Provenance, cohort demographics, clinical rating scale documentation. |
 | **Data Verification Notes** | [`docs/data_notes.md`](docs/data_notes.md) | Telemonitoring trial protocol, interpolation analysis, subject counts. |
 | **Clinical Explainability** | [`docs/explainability.md`](docs/explainability.md) | Neurologist-oriented interpretation of SHAP feature attributions. |
-| **Edge Pi Deployment** | [`docs/pi_deployment.md`](docs/pi_deployment.md) | ALSA drivers, udev rules, and systemd automation on Raspberry Pi 4. |
+| **Hardware Handoff** | [`docs/hardware_handoff.md`](docs/hardware_handoff.md) | Bring-up checklist and commands; all physical hardware work is PENDING HARDWARE. |
 
 ---
 

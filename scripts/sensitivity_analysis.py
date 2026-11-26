@@ -1,7 +1,7 @@
 """Phase D: Uncertainty and Sensitivity Analysis Script.
 
 Executes:
-1. Subject-level cross-conformal (Jackknife+ / CV+ style) prediction interval evaluation,
+1. Subject-grouped CV+ prediction interval evaluation,
    comparing empirical coverage and mean interval width against v2.1 split-conformal.
 2. Multi-horizon prognostic sensitivity analysis (H = 7, 14, 21, 28, 42, 56 days) comparing:
    - Zero-change baseline (persistence)
@@ -43,8 +43,8 @@ def evaluate_cross_conformal_vs_split_conformal(
     alpha: float = 0.10,
     random_state: int = 42,
 ) -> dict:
-    """Compare Subject-Level Cross-Conformal (Jackknife+) vs Subject Split-Conformal."""
-    logger.info("Evaluating Subject Cross-Conformal (Jackknife+) vs Split-Conformal intervals...")
+    """Compare subject-grouped CV+ vs subject-grouped split-conformal intervals."""
+    logger.info("Evaluating subject-grouped CV+ vs split-conformal intervals...")
 
     X = df[feature_cols].values
     y = df[target_col].values
@@ -70,7 +70,7 @@ def evaluate_cross_conformal_vs_split_conformal(
         split_coverages.append(float(sp_cov))
         split_widths.append(float(sp_w))
 
-        # 2. Jackknife+ Cross-conformal (nested cross-conformal across train subjects)
+        # 2. Grouped 4-fold CV+ across train subjects (not leave-one-subject-out Jackknife+)
         jk_model = SubjectCrossConformalPredictor(alpha=alpha, n_splits=4, random_state=random_state + fold_idx)
         jk_model.fit(X_tr, y_tr, g_tr)
         _, jk_low, jk_high = jk_model.predict_intervals(X_te)
@@ -87,7 +87,7 @@ def evaluate_cross_conformal_vs_split_conformal(
             "mean_interval_width": round(float(np.mean(split_widths)), 2),
             "fold_coverages": [round(c, 4) for c in split_coverages],
         },
-        "cross_conformal_jackknife_plus": {
+        "subject_grouped_cv_plus": {
             "mean_coverage": round(float(np.mean(jackknife_coverages)), 4),
             "std_coverage": round(float(np.std(jackknife_coverages)), 4),
             "mean_interval_width": round(float(np.mean(jackknife_widths)), 2),
@@ -102,8 +102,8 @@ def evaluate_cross_conformal_vs_split_conformal(
         f"Width = {comparison['split_conformal_v2_1']['mean_interval_width']} pts"
     )
     logger.info(
-        f"Jackknife+ Conformal: Coverage = {comparison['cross_conformal_jackknife_plus']['mean_coverage']*100:.1f}%, "
-        f"Width = {comparison['cross_conformal_jackknife_plus']['mean_interval_width']} pts"
+        f"Subject-grouped CV+: Coverage = {comparison['subject_grouped_cv_plus']['mean_coverage']*100:.1f}%, "
+        f"Width = {comparison['subject_grouped_cv_plus']['mean_interval_width']} pts"
     )
     return comparison
 
@@ -311,7 +311,7 @@ def main():
     with open(metrics_path, "r", encoding="utf-8") as f:
         metrics = json.load(f)
 
-    metrics["cross_conformal_jackknife_plus_comparison"] = conformal_comp
+    metrics["subject_grouped_cv_plus_comparison"] = conformal_comp
     metrics["progression_sensitivity_analysis"] = {
         "forecast_horizons": horizon_results,
         "baseline_window_lengths": baseline_window_results,

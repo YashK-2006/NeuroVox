@@ -101,7 +101,7 @@ To benchmark machine learning ensembles against clinically established standards
 5. **Linear Mixed-Effects Model (LMM):**
    Formulated with fixed effects for voice biomarkers and patient covariates, alongside random intercepts and random slopes for elapsed time per subject:
    $$y_{i,k} = \mathbf{x}_{i,k}^\top \boldsymbol{\beta} + \gamma_{0,i} + \gamma_{1,i} t_{i,k} + \epsilon_{i,k}, \quad \begin{bmatrix} \gamma_{0,i} \\ \gamma_{1,i} \end{bmatrix} \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma})$$
-   *Behavior on Unseen Test Subjects:* In subject-wise cross-validation, subject-specific random intercepts $\gamma_{0,i}$ and slopes $\gamma_{1,i}$ cannot be inferred for novel subjects $\mathcal{S}_{\text{test}}$. Predictions for unseen subjects therefore evaluate strictly through population fixed effects: $\hat{y}_{\text{test}} = \mathbf{x}_{\text{test}}^\top \hat{\boldsymbol{\beta}}$. Because inter-individual baseline motor severity exhibits high variance (random intercept variance $\sigma_{\gamma_0}^2 = 42.20$) while the fixed effects of voice perturbation explain negligible incremental variance, population fixed-effect predictions collapse to the training mean (MAE $7.111$ vs. Mean baseline $7.110$, Spearman $\rho = 0.165$).
+   *Behavior on Unseen Test Subjects:* In subject-wise cross-validation, subject-specific random intercepts $\gamma_{0,i}$ and slopes $\gamma_{1,i}$ cannot be inferred for novel subjects. Predictions therefore use population fixed effects only. On this cohort, fold-mean MAE is $7.111 \pm 0.760$, RMSE is $8.240 \pm 0.519$, $R^2=-0.175$, and Spearman $\rho=0.165$. MAE is close to the training-mean baseline, but the metrics do not equal the mean baseline. This is a population fixed-effect comparison, not a personalized LMM result.
 
 ---
 
@@ -208,7 +208,7 @@ Incoming phonations must pass automated quality gating before predictive inferen
 
 ## 11. Extended Cepstral Biomarkers: CPPS & Mel-Frequency Cepstral Coefficients
 
-In addition to traditional 16 MDVP perturbation metrics, Track B audio extraction incorporates:
+Track B's 16 base features are Praat/Parselmouth approximations of the MDVP feature set; they should not be described as direct MDVP instrument measurements. Track B audio extraction also incorporates:
 1. **Cepstral Peak Prominence Smoothed (CPPS):**
    $$\text{CPPS} = 10 \log_{10} \left( \frac{\mathcal{C}(\text{quefrency}_{\text{peak}})}{\mathcal{C}_{\text{regression}}(\text{quefrency}_{\text{peak}})} \right)$$
    computed after running time-averaging (2 ms frames) and quefrency smoothing across the power cepstrogram.
@@ -237,18 +237,18 @@ where $\Phi^{-1}$ is the inverse standard normal cumulative distribution functio
 
 ---
 
-## 13. Subject-Level Cross-Conformal Prediction (Jackknife+)
+## 13. Subject-Grouped Cross-Validation+ Prediction Intervals
 
-To eliminate fold-to-fold coverage volatility on held-out patients, we implement subject-level Jackknife+ cross-conformal prediction:
+We evaluate a subject-grouped CV+ variant. Within each outer training partition, subjects are split into four disjoint `GroupKFold` folds; this is not classical leave-one-subject-out Jackknife+:
 1. Outer training subjects are partitioned into $K$ disjoint groups $\{\mathcal{G}_k\}_{k=1}^K$.
 2. For each fold $k$, model $\hat{f}_{-k}$ is trained on subjects $\bigcup_{j \neq k} \mathcal{G}_j$, and out-of-fold non-conformity residuals are recorded:
    $$R_i = |y_i - \hat{f}_{-k(i)}(\mathbf{x}_i)|, \quad \forall i \in \mathcal{G}_k$$
 3. For a novel query observation $\mathbf{x}$, the $(1-\alpha)$ cross-conformal prediction interval is:
    $$\hat{C}_{n,\alpha}(\mathbf{x}) = \left[ \text{Quantile}_{\alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) - R_i \}_{i=1}^n \right), \; \text{Quantile}_{1 - \alpha/2}\left( \{ \hat{f}_{-k(i)}(\mathbf{x}) + R_i \}_{i=1}^n \right) \right]$$
-This guarantees rigorous, distribution-free coverage under leave-subject-out exchangeability (achieving $98.53\%$ empirical coverage across test folds). 
+The held-out subjects in each calibration fold are disjoint from that fold model's training subjects. Across the five outer evaluation folds, observed mean coverage is $98.53\%$, standard deviation $2.78\%$, minimum fold coverage $92.96\%$, and mean interval width $39.99$ UPDRS points. These are empirical results for this cohort and evaluation design, not a formal finite-sample guarantee.
 
 > [!WARNING]
-> **Clinical Utility Caveat:** While finite-sample coverage is rigorously guaranteed, the resulting mean prediction interval width of **$39.99$ UPDRS points** on a 0–108 clinical motor scale is clinically uninformative for daily medication titration. This broad uncertainty band reflects massive between-subject anatomical and baseline severity offsets, demonstrating that non-personalized telemonitoring models cannot provide tight confidence intervals without an intra-patient calibration period.
+> **Clinical Utility Caveat:** The mean prediction interval width of **$39.99$ UPDRS points** on a 0–108 clinical motor scale is clinically uninformative for daily medication titration. This broad interval reflects the cohort's between-subject variation; any narrower personalized intervals require separate evaluation with patient-specific calibration.
 
 ---
 

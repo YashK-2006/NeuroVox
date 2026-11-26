@@ -43,14 +43,14 @@ To determine whether voice features carry true progression signal when label int
 #### Ablation Results on Real In-Clinic Visits:
 | Evaluation Cohort | Feature Set | Features | MAE [95% Subject CI] | RMSE | Pearson $r$ [95% CI] | Spearman $\rho$ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **All Visit Phonations** ($N=745$) | Time-Only (`test_time`) | 1 | 7.945 [6.902, 8.930] | 9.870 | -0.018 [-0.173, 0.142] | -0.022 |
-| | Voice-Only (16 base biomarkers) | 16 | 7.491 [6.458, 8.556] | 9.309 | 0.061 [-0.119, 0.235] | 0.082 |
-| | Voice + Time | 17 | 7.428 [6.344, 8.461] | 9.245 | 0.078 [-0.087, 0.254] | 0.087 |
-| **Single Phonation** ($N=126$) | Time-Only (`test_time`) | 1 | 7.513 [6.490, 8.547] | 8.825 | -0.111 [-0.265, 0.047] | -0.135 |
-| | Voice-Only (16 base biomarkers) | 16 | 7.554 [6.399, 8.739] | 9.261 | 0.044 [-0.169, 0.274] | 0.079 |
-| | Voice + Time | 17 | 7.565 [6.421, 8.695] | 9.231 | 0.045 [-0.164, 0.273] | 0.080 |
+| **All Visit Phonations** ($N=745$) | Time-Only (`test_time`) | 1 | 7.945 [6.902, 8.930] | 9.346 | -0.018 [-0.173, 0.142] | -0.022 |
+| | Voice-Only (16 base biomarkers) | 16 | 7.491 [6.458, 8.556] | 9.165 | 0.061 [-0.119, 0.235] | 0.082 |
+| | Voice + Time | 17 | 7.428 [6.344, 8.461] | 9.063 | 0.078 [-0.087, 0.254] | 0.087 |
+| **Single Phonation** ($N=126$) | Time-Only (`test_time`) | 1 | 7.513 [6.490, 8.547] | 8.815 | -0.111 [-0.265, 0.047] | -0.135 |
+| | Voice-Only (16 base biomarkers) | 16 | 7.554 [6.399, 8.739] | 9.159 | 0.044 [-0.169, 0.274] | 0.079 |
+| | Voice + Time | 17 | 7.565 [6.421, 8.695] | 9.143 | 0.045 [-0.164, 0.273] | 0.080 |
 
-*See publication figure: [real_vs_interpolated_updrs.png](file:///Volumes/YK's%20Space/Major_Project/reports/figures/real_vs_interpolated_updrs.png)*
+*Figure: [real_vs_interpolated_updrs.png](../reports/figures/real_vs_interpolated_updrs.png)*
 
 #### Key Finding:
 Restricting the analysis to real clinic visits does **not** reveal hidden voice progression signal. On unseen test subjects:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neurovox"
-version = "2.0.0"
+version = "2.2.0"
 description = "Time-Aware Explainable ML for Predicting Motor Symptom Progression in Early Parkinson's Disease Using Voice Biomarkers"
 readme = "README.md"
 requires-python = ">=3.10"

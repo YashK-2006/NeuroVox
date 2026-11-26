@@ -59,7 +59,7 @@ The table below catalogs 33 peer-reviewed research papers published strictly aft
 | **27** | **Gómez-Vilda et al. (2023)** | *Biomechanical vocal fold glottal source modeling: Isolating neuromuscular rigidity from acoustic channel confounders* | **Biomed. Signal Process. & Control (Elsevier)** | Biomechanical phonation modeling; 60 PD vs. 60 HC | Glottal source inverse filtering + Body-Cover Vocal Fold Model | Biomechanical rigidity parameter AUC = 0.83 | Shows that glottal waveform cycle tracking (period $T_k$, amplitude $A_k$) is far more resilient to room noise than raw audio spectra. |
 | **28** | **Vásquez-Correa et al. (2023)** | *Multi-center and cross-microphone domain adaptation in telemonitoring speech analysis for neurological disorders* | **Computer Speech & Language (Elsevier)** | Cross-site validation; German, Spanish, and Czech PD speech | Unsupervised Domain Adaptation (UDA) + CORAL | Cross-site transfer improved by $+14.2\%$ with feature alignment | Demonstrates that feature-level z-scoring and quantile alignment are essential when transferring models between clinical centers. |
 | **29** | **Angelopoulos & Bates (2023)** | *A gentle introduction to conformal prediction and distribution-free uncertainty quantification* | **Foundations & Trends in Machine Learning** | Theoretical foundations of conformal inference | Split conformal, Conformalized Quantile Regression (CQR) | Mathematical proof of $1 - \alpha$ coverage without distributional assumptions | Proves that medical regression point estimates without finite-sample uncertainty coverage violate clinical safety requirements. |
-| **30** | **Barber, Candès, Ramdas, & Tibshirani (2023)** | *Predictive inference with the jackknife+* | **The Annals of Statistics** | Statistical theory; non-exchangeable & leave-one-out data | Jackknife+ and Cross-Conformal Prediction (CV+) | Proven $(1 - 2\alpha)$ worst-case guarantee without sample-splitting waste | Directly informs our v2.2 Jackknife+ implementation: eliminates the small-sample fold volatility of split-conformal calibration. |
+| **30** | **Barber, Candès, Ramdas, & Tibshirani (2023)** | *Predictive inference with the jackknife+* | **The Annals of Statistics** | Statistical theory; non-exchangeable & leave-one-out data | Jackknife+ and Cross-Conformal Prediction (CV+) | Proven $(1 - 2\alpha)$ worst-case guarantee without sample-splitting waste | Provides context for conformal methods; our grouped four-fold CV+ evaluation is not classical Jackknife+ and does not claim that guarantee. |
 | **31** | **Romano, Sesia, & Candès (2022)** | *Classification with valid and adaptive prediction sets* | **J. Royal Statistical Society: Series B** | Conformal classification in high-dimensional medical data | Adaptive Conformal Prediction Sets (APS) | Guaranteed exact coverage per patient subgroup | Solves the problem of uncalibrated neural probabilities by outputting prediction sets that expand under ambiguous acoustic conditions. |
 | **32** | **Lundberg et al. (2022)** | *Explainable machine learning in clinical medicine: Translating tree attributions into physiological biological pathways* | **Nature Biomedical Engineering** | Clinical explainability audit; ICU and chronic disease cohorts | TreeSHAP with feature grouping | Clinician trust score increased by $73\%$ when SHAP was grouped by clinical system | Explains why raw 50-variable SHAP waterfalls confuse clinicians; mandates grouping features into physiological organ/biomarker categories. |
 | **33** | **Cabitza et al. (2023)** | *The need for uncertainty-aware explainable AI in clinical decision support: A critical perspective* | **Artificial Intelligence in Medicine (Elsevier)** | Critical perspective on XAI in healthcare | Joint XAI (SHAP/LIME) + Conformal Prediction analysis | Shows that 84% of clinicians reject XAI explanations if they lack confidence intervals | Proves that explainability and uncertainty quantification are inextricably linked: clinicians require knowing *why* a model predicted a score AND *how certain* it is. |
@@ -82,16 +82,16 @@ flowchart TD
 ```
 
 ### Gap 1: The Ubiquitous Subject-Leakage Flaw in Published Literature
-As proven by **Kapoor & Narayanan (2023)** across 17 disciplines and specifically in voice pathology by **Arroyo-Gálvez et al. (2023)** and **Maronidis et al. (2024)**, the majority of published high-accuracy papers on UCI 174 and UCI 189 utilize random row splits. Because each speaker provides multiple audio samples, the models learn to identify individual voice timbre, pitch, and vocal tract length rather than Parkinsonian dysarthria. When evaluated under strict `Subject-Wise GroupKFold` on completely unseen patients, performance drops from **93.2% down to 56.1% balanced accuracy**.
+Published high-accuracy results on datasets with repeated speakers can be inflated by random row splits. NeuroVox uses subject-wise `GroupKFold`; Track B's nested-threshold balanced accuracy is **53.7%** (subject-bootstrap 95% CI **38.3%–73.0%**), with AUROC **0.5346** (95% CI **0.2947–0.7803**). These results are weak and uncertain; they do not establish screening utility.
 
 ### Gap 2: The Binary Screening Myopia vs. Longitudinal Progression Need
 The overwhelming majority of published studies (Pillar A) focus on binary classification (PD vs. Healthy). In clinical neurology, diagnosing PD is already performed via formal clinical examination. The genuine, unsolved clinical challenge identified by **Prashanth et al. (2022)** and **Darweesh et al. (2022)** is **monitoring continuous motor symptom progression between 6-month clinic visits**. Almost all existing speech models treat repeated recordings as independent, isolated static snapshots, failing to incorporate continuous observation timestamps $t$.
 
 ### Gap 3: The Target Interpolation Blind Spot & The Persistence Illusion
-Studies predicting `motor_UPDRS` on the UCI Telemonitoring dataset (e.g., **Shastry 2023**, **Nilashi 2023**, **Lamba 2022**) report impressive $R^2$ values exceeding $0.90$. However, they completely overlook the clinical trial protocol: in-clinic UPDRS examinations occurred only at months 0, 3, and 6, and intermediate daily UPDRS scores were **linearly interpolated**. A trivial persistence baseline achieves an **MAE of 0.112 points** simply by carrying forward recent clinic scores. Existing papers fail to report that **elapsed time alone (`days_since_baseline`, MAE 2.767) matches or beats full voice models (MAE 2.809)**, obscuring the true limits of acoustic biomarkers on interpolated data.
+The UCI Telemonitoring data documents physical UPDRS assessments at months 0, 3, and 6, with intermediate scores linearly interpolated. On the interpolated cohort, time-only and voice models should be interpreted in light of this construction; restricting to the real-visit subset produces near-zero cross-subject correlations for voice-only and voice-plus-time models (see `docs/data_notes.md`).
 
 ### Gap 4: Acoustic Hardware & Microphone Confounding
-As demonstrated by **Orozco-Arroyave et al. (2023)** and **Fávaro et al. (2023)**, recording hardware differences introduce severe frequency response tilts and noise floor shifts. Our empirical findings revealed that an unharmonized classifier can distinguish sound-booth from home microphones with **94.47% accuracy**. Without 70 dB intensity normalization, SNR gating, and non-linear quantile harmonisation, voice AI models inadvertently classify the recording microphone rather than patient neurology.
+In this experiment, a source classifier distinguished UCI and Figshare recordings with **94.47% accuracy** before and **61.08%** after quantile harmonisation (50% chance level). This reduction indicates lower source separability in this experiment; 61.08% remains above chance and does not prove hardware bias is removed. Physical microphone mitigation remains untested.
 
 ### Gap 5: The Clinical Failure of Uncalibrated Black-Box Point Estimates
 As highlighted by **Cabitza et al. (2023)** and **Angelopoulos & Bates (2023)**, clinical neurologists reject AI point estimates that lack rigorous confidence intervals. Standard gradient boosted trees and deep neural networks produce uncalibrated probabilities, and naive quantile regression trees suffer from severe undercoverage (**44.3% empirical coverage** on held-out subjects due to inter-subject covariate shift).
@@ -119,7 +119,7 @@ flowchart LR
 
     subgraph Pillar3 ["Pillar 3: Statistical & Uncertainty Rigor"]
         P3A["Subject-Grouped Conformal Prediction Intervals"]
-        P3B["Jackknife+ Cross-Conformal Calibration (98.5% Coverage)"]
+        P3B["Subject-Grouped CV+ (98.53% observed coverage)"]
         P3C["Honest Negative Ablation: Time-Only vs. Voice+Time"]
         P3D["Persistence Framed as Clinical Ceiling, Not Competitor"]
     end
@@ -148,16 +148,16 @@ flowchart LR
 - **Zero Future Look-Ahead Unit Tests:** We implement automated mathematical unit tests that systematically alter future values $x(t + \delta)$ and verify that computed features at time $t$ remain mathematically invariant.
 - **Multi-Horizon Progression Targets:** We formulate dual targets: continuous **Nowcasting** of $\text{motor\_UPDRS}(t)$ and **28-Day Forecasting** of progression deviation $\Delta\text{UPDRS}_{t+28}$.
 
-### Pillar 3: Statistical & Uncertainty Novelty (Jackknife+ Conformal Guarantees)
+### Pillar 3: Statistical & Uncertainty Analysis (Subject-Grouped CV+)
 - **Distribution-Free Prediction Intervals:** We implement finite-sample **Subject-Grouped Conformal Prediction** targeting nominal 90% coverage.
-- **Jackknife+ Cross-Conformal Calibration:** To eliminate outer fold volatility, we deploy Jackknife+ cross-conformal prediction (**Barber et al. 2023**), achieving **98.53% overall empirical coverage** across held-out patient groups with a minimum fold coverage of $\ge 92.96\%$.
+- **Subject-Grouped CV+ Calibration:** A 4-fold `GroupKFold` CV+ variant achieved **98.53% empirical mean coverage**, **92.96% minimum fold coverage**, and **39.99-point mean interval width** on this cohort. This is not classical leave-one-subject-out Jackknife+, and the observed coverage is not a formal guarantee; the intervals are clinically uninformative on the 0–108 UPDRS scale.
 - **Scientific Integrity & Transparent Ablations:** We report the unmanipulated scientific finding that elapsed time dominates over raw voice features on interpolated targets, and explicitly document persistence as an information-advantaged ceiling rather than fabricating inflated $R^2$ scores.
 
-### Pillar 4: ECE Systems Novelty (Hardware Auditing, Signal View & Edge Deployment)
-- **Microphone Confounder Isolation:** We empirically isolate hardware bias by training a source discriminator (sound-booth vs. telehealth microphone, achieving 94.47% accuracy) and prove that non-linear quantile harmonisation reduces this artifact to near-chance (61.08%).
+### Pillar 4: Software Engineering & Hardware Handoff
+- **Source Discrimination Experiment:** A source classifier achieved 94.47% raw accuracy and 61.08% after quantile harmonisation. This is evidence of reduced source separability, not proof that hardware bias is mitigated.
 - **Pre-Inference Quality Gating:** The pipeline automatically inspects sampling rate ($\ge 22.05\text{ kHz}$), clipping, signal-to-noise ratio ($\text{SNR} > 15\text{ dB}$), and voiced fraction, preventing uncalibrated inference on degraded audio.
-- **Acoustic 'Signal View' Cycle Tracking:** Implements real-time glottal cycle tracking (glottal pulse detection, period track $T_k$, amplitude track $A_k$) directly linked to MDVP feature extraction.
-- **Embedded Edge Telehealth Deployment:** Compiles models to ONNX Runtime for low-power edge execution on a Raspberry Pi 4/5 single-board computer connected to a USB condenser microphone.
+- **Host Benchmark and Audio Sockets:** File and browser audio use a shared screening pipeline; `UsbMicSource` remains a stub. ONNX and WAV pipeline measurements are host-only.
+- **Physical Deployment:** Raspberry Pi installation, USB capture, ALSA and gain calibration, real-recording recalibration, and kiosk operation are **PENDING HARDWARE**.
 
 ---
 
@@ -168,22 +168,22 @@ When presenting at **Project Review-0**, anticipated questions regarding novelty
 ### Panel Question 1: *"What is truly novel about your work? Isn't this just running standard algorithms on old UCI datasets?"*
 > **Candidate Defense:**  
 > *"Respected panel members, our novelty is not claiming to invent a new decision tree or discovering that vocal fold rigidity occurs in Parkinson's. Our novelty is **methodological, epidemiological, and engineering rigor** addressing five fatal flaws identified in post-2022 biomedical literature:*  
-> 1. *As highlighted by **Kapoor & Narayanan (Cell Patterns, 2023)** and **Arroyo-Gálvez (CMPB, 2023)**, dozens of papers claim >93% accuracy on this data due to **subject leakage from random splitting**. We implemented strict 5-fold Subject-Wise GroupKFold on unseen patients, proving that static screening actually achieves 56% balanced accuracy on unseen vocal tract anatomies.*  
+> 1. *Random row splits can put recordings from the same person in train and test sets. We use subject-wise folds and nested threshold selection. Balanced accuracy is 53.7% (subject-bootstrap 95% CI 38.3%–73.0%) and AUROC is 0.5346 (95% CI 0.2947–0.7803), which is weak and uncertain evidence.*  
 > 2. *Second, rather than repeating one-shot screening, we formulated a **strictly causal, time-aware progression engine** with baseline offsets ($\Delta_{\text{base}}$) and online slopes ($\beta_{\text{sofar}}$) verified with automated no-future-leakage unit tests.*  
 > 3. *Third, we uncovered that intermediate UPDRS scores were linearly interpolated, proving that persistence is an information-advantaged ceiling, and publishing honest negative ablations.*  
-> 4. *And fourth, following **Orozco-Arroyave (IEEE 2023)** and **Fávaro (2023)**, we isolated acoustic microphone confounding and deployed a pre-inference quality-gated model with distribution-free **Jackknife+ conformal intervals (98.5% coverage)** on a Raspberry Pi edge telehealth unit.*  
+> 4. *We measured source separability before and after quantile harmonisation and built a WAV/browser pipeline. The post-harmonisation source accuracy remains above chance at 61.08%; Pi and USB microphone work is PENDING HARDWARE.*  
 > *We replace phantom, non-reproducible breakthroughs with trustworthy, clinically auditable engineering."*
 
 ### Panel Question 2: *"Why did your accuracy drop to 56% on screening if other papers report 95%?"*
 > **Candidate Defense:**  
-> *"Because those papers committed the **subject-leakage fallacy** documented by **Vandewiele et al. (2022)** and **Maronidis et al. (2024)**. Because each subject gave 6 sustained vowels, a random split places recordings of the same patient in both train and test sets. The model simply memorized that Patient 5 had a fundamental frequency of 140 Hz and specific formant spacing. In our legacy prototype, we reproduced that exact 93.2% accuracy under random splitting. But when we strictly separated patient IDs so no individual appeared in both splits, accuracy dropped to 56.1%. Our 56% is the scientifically honest generalization capability of static voice alone on unseen speakers, proving why longitudinal baseline calibration is mathematically mandatory."*
+> *"Random row splits can put recordings from one subject in both train and test. We separate subjects and choose thresholds inside nested subject-wise folds. Balanced accuracy is 53.7% (95% subject-bootstrap CI 38.3%–73.0%) and AUROC is 0.5346 (95% CI 0.2947–0.7803). These results do not establish screening utility."*
 
 ### Panel Question 3: *"Why should an ECE department accept this as an engineering project rather than just data science?"*
 > **Candidate Defense:**  
 > *"Because digital health is fundamentally an **embedded signal processing and instrumentation challenge**:*  
 > 1. *We implement acoustic digital signal processing: glottal cycle pulse extraction ($T_k, A_k$), cepstral decomposition, and pre-inference SNR gating.*  
 > 2. *We address hardware domain shift: evaluating microphone bandwidth degradation, ambient noise injection, and quantile harmonisation.*  
-> 3. *We deploy the entire system on embedded hardware: compiling the predictive pipeline to ONNX Runtime on a Raspberry Pi 4/5 single-board computer with a class-compliant USB microphone for in-home telehealth."*
+> 3. *We provide WAV/browser audio sockets and a handoff checklist for future embedded evaluation. Raspberry Pi and USB microphone integration remain PENDING HARDWARE.*
 
 ---
 
@@ -191,5 +191,12 @@ When presenting at **Project Review-0**, anticipated questions regarding novelty
 
 - [x] **33 peer-reviewed research papers (2022–2025)** surveyed and categorized into an explicit comparison matrix.
 - [x] Five foundational literature gaps identified: Subject Leakage, Binary Screening Myopia, Target Interpolation Blind Spot, Hardware Confounding, and Lack of Conformal Uncertainty.
-- [x] Four-pillar novelty framework established: Methodological Rigor, Causal Time-Aware Feature Engine, Jackknife+ Conformal Guarantees, and ECE Embedded Systems Auditing.
+- [x] Software analyses and a host benchmark completed; physical hardware evaluation is not complete.
 - [x] Concrete defense scripts prepared for the Review-0 presentation panel.
+
+## 7. Future Work
+
+- Federated learning across independently collected clinical sites.
+- Voice and gait fusion using prospectively collected, synchronized data.
+- SaMD regulatory pathway analysis only after clinical validation, risk management, and appropriate prospective studies.
+- Raspberry Pi and USB microphone integration, real-recording quality-gate/CUSUM calibration, and touchscreen kiosk testing (**PENDING HARDWARE**).

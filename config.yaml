@@ -1,7 +1,7 @@
 # NeuroVox Configuration File
 project:
   name: "NeuroVox"
-  version: "2.0.0"
+  version: "2.2.0"
   random_seed: 42
   disclaimer: "Academic prototype only — NOT a medical diagnostic device."
 
@@ -83,6 +83,7 @@ screening:
   calibration_method: "isotonic"
 
 quality_gates:
+  # Thresholds are development defaults; recalibrate on real microphone recordings (PENDING HARDWARE).
   min_duration_sec: 0.8
   optimal_min_dur: 3.0
   optimal_max_dur: 5.0
@@ -112,7 +113,7 @@ hardware:  # PENDING HARDWARE — defaults for development only
     target_platform: "Raspberry Pi 4 (4GB)"  # PENDING HARDWARE
     target_os: "Raspberry Pi OS (64-bit)"    # PENDING HARDWARE
     onnx_opset: 15
-    max_inference_latency_ms: 100
-    max_pipeline_latency_ms: 500
-    max_model_memory_mb: 45.0
+    max_inference_latency_ms: 100  # PENDING HARDWARE: placeholder target, not a measured limit
+    max_pipeline_latency_ms: 500  # PENDING HARDWARE: placeholder target, not a measured limit
+    max_model_memory_mb: 45.0  # PENDING HARDWARE: placeholder target, not a measured limit
 

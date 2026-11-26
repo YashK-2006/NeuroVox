@@ -140,10 +140,11 @@ class SubjectGroupedConformalPredictor:
 
 
 class SubjectCrossConformalPredictor:
-    """Subject-level Cross-Conformal (CV+ / Jackknife+ style) Prediction Intervals.
+    """Subject-grouped CV+ prediction intervals.
 
-    Constructs predictive distribution intervals by ensembling out-of-fold models
-    trained across GroupKFold subject partitions:
+    Constructs predictive distribution intervals from out-of-fold models trained
+    across GroupKFold subject partitions. This is grouped CV+, not classical
+    leave-one-subject-out Jackknife+:
     - Fold models: {f_{-k}}_{k=1}^K
     - Calibration residuals: R_i = |y_i - f_{-k(i)}(x_i)|
     - Conformal bounds:
@@ -203,7 +204,7 @@ class SubjectCrossConformalPredictor:
         return np.mean(preds, axis=0)
 
     def predict_intervals(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Compute CV+ / Jackknife+ conformal prediction intervals for test points."""
+        """Compute subject-grouped CV+ conformal prediction intervals."""
         n_test = len(X)
         point_preds = self.predict(X)
 

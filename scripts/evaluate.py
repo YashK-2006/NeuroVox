@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluation and summary reporting script for NeuroVox (v2.1).
+"""Evaluation and summary reporting script for NeuroVox (v2.2).
 
 Reads artifacts/metrics.json and formats the comprehensive results report
 for Track A (Progression, Conformal Prediction, Personalized Setup, Ablation)
@@ -31,10 +31,10 @@ def generate_evaluation_report():
         data = json.load(f)
 
     print("\n" + "=" * 92)
-    print("NEUROVOX SYSTEM COMPREHENSIVE BENCHMARK REPORT (v2.1)")
+    print("NEUROVOX SYSTEM COMPREHENSIVE BENCHMARK REPORT (v2.2)")
     print("=" * 92)
     meta = data.get("metadata", {})
-    print(f"Project:     {meta.get('project', 'NeuroVox')} (v{meta.get('version', '2.1.0')})")
+    print(f"Project:     {meta.get('project', 'NeuroVox')} (v{meta.get('version', '2.2.0')})")
     print(f"Timestamp:   {meta.get('timestamp', 'N/A')}")
     print(f"Seed:        {meta.get('random_seed', 42)}")
     print(f"Disclaimer:  {meta.get('disclaimer', 'Academic prototype only')}")
@@ -54,13 +54,10 @@ def generate_evaluation_report():
         print(f"{model_name:<28} | {mae_str:<16} | {rmse_str:<16} | {r2_str:<8} | {rho_str:<10}")
 
     # 2. Subject-Grouped Conformal Prediction
-    cp = data.get("subject_grouped_conformal_prediction", {})
+    cp = data.get("subject_grouped_cv_plus_comparison", {}).get("subject_grouped_cv_plus", {})
     print("-" * 92)
-    print(f"Subject-Grouped Conformal Prediction (Nominal 90% Confidence):")
-    print(f"  Overall Empirical Coverage: {cp.get('overall_empirical_coverage', 0)*100:.1f}% | Fold Mean: {cp.get('mean_fold_coverage', 0)*100:.1f}% ± {cp.get('std_fold_coverage', 0)*100:.1f}%")
-    print("  Per-Fold Coverage:")
-    for f_info in cp.get("per_fold", []):
-        print(f"    Fold {f_info['fold']}: Coverage = {f_info['empirical_coverage']*100:.1f}%, Conformal Margin = ±{f_info['conformal_margin']} pts (Test Subjs = {f_info['test_subjects_count']})")
+    print("Subject-Grouped 4-Fold CV+ (not classical LOSO Jackknife+):")
+    print(f"  Empirical Coverage: {cp.get('mean_coverage', 0)*100:.2f}% ± {cp.get('std_coverage', 0)*100:.2f}% | Mean Width: {cp.get('mean_interval_width', 0):.2f} UPDRS points")
 
     # 3. Personalised Progression Setup
     pers = data.get("personalised_progression", {})
@@ -104,9 +101,21 @@ def generate_evaluation_report():
     scr = data.get("track_b_screening", {})
     opt_m = scr.get("metrics_at_optimal_threshold", {})
     print("\n[TRACK B: VOICE SCREENING CLASSIFIER (UCI 174, Subject-Wise CV)]")
-    print(f"Parsed Subject Tokens:       {scr.get('n_subjects', 32)} unique subjects (Documentation note: 31 subjects cited in paper)")
-    print(f"Optimal Decision Threshold:  {scr.get('optimal_threshold', 0.50):.2f}")
+    demographics = scr.get("dataset_demographics", {})
+    print(f"Parsed Subject Tokens:       {scr.get('n_subjects', 32)} unique subjects; PD prevalence={demographics.get('pd_prevalence_by_subjects', 0):.3f} by subject")
+    print(f"Nested Mean Decision Threshold: {scr.get('mean_nested_threshold', scr.get('optimal_threshold', 0.50)):.3f}")
     print(f"Metrics (Optimal Threshold): AUROC = {opt_m.get('auroc', 0):.4f}, PR-AUC = {opt_m.get('pr_auc', 0):.4f}, Bal. Acc = {opt_m.get('balanced_accuracy', 0)*100:.1f}%, Sens = {opt_m.get('sensitivity', 0)*100:.1f}%, Spec = {opt_m.get('specificity', 0)*100:.1f}%")
+    print(f"AUROC chance line:            {demographics.get('auroc_chance_baseline', 0.5):.1f}")
+    ci = scr.get("bootstrap_ci_95_nested_threshold", {})
+    if ci:
+        print("Subject bootstrap 95% CIs:    " + ", ".join(f"{name} [{bounds[0]:.3f}, {bounds[1]:.3f}]" for name, bounds in ci.items()))
+    transfer = scr.get("domain_shift", {}).get("cross_dataset_transfer_and_harmonisation", {})
+    raw_transfer = transfer.get("raw_transfer", {}).get("uci_to_figshare", {})
+    harm_transfer = transfer.get("quantile_harmonized_transfer", {}).get("uci_to_figshare", {})
+    source = transfer.get("source_classifier_uci_vs_figshare", {})
+    if raw_transfer and harm_transfer:
+        print(f"UCI→Figshare AUROC: raw {raw_transfer.get('auroc', 0):.4f} {raw_transfer.get('bootstrap_ci_95', [])}; quantile {harm_transfer.get('auroc', 0):.4f} {harm_transfer.get('bootstrap_ci_95', [])}")
+        print(f"UCI/Figshare source classifier accuracy: {source.get('raw_accuracy', 0)*100:.2f}% raw → {source.get('quantile_harmonized_accuracy', 0)*100:.2f}% quantile; chance={source.get('chance_level', 0.5)*100:.1f}%")
     print(f"Calibration Brier Score:     Raw = {scr.get('brier_score_raw', 0):.4f} -> Calibrated = {scr.get('brier_score_calibrated', 0):.4f}")
 
     # 8. Data Source Confounding

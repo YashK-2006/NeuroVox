@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Training and validation script for Longitudinal Motor Progression (Track A - v2.1).
+"""Training and validation script for Longitudinal Motor Progression (Track A - v2.2).
 
 Covers:
 1. Target T1: Motor severity nowcast (Subject-wise CV and Temporal CV).
@@ -558,14 +558,14 @@ def main():
     final_model.fit(X_full, y_full, groups=groups_full)
     save_progression_artifacts(final_model, feature_cols, artifacts_dir, version="2.1.0")
 
-    # 7. Update metrics.json preserving existing results and appending v2.1 sections
+    # 7. Update metrics.json preserving existing results and appending current sections
     metrics_path = artifacts_dir / "metrics.json"
     metrics_payload = {}
     if metrics_path.is_file():
         with open(metrics_path, "r", encoding="utf-8") as f:
             metrics_payload = json.load(f)
 
-    metrics_payload["metadata"]["version"] = "2.1.0"
+    metrics_payload["metadata"]["version"] = "2.2.0"
     metrics_payload["metadata"]["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
 
     # Append new v2.1 and v2.2 benchmarks
@@ -580,7 +580,7 @@ def main():
     with open(metrics_path, "w", encoding="utf-8") as f:
         json.dump(metrics_payload, f, indent=2)
 
-    logger.info(f"Updated metrics payload with v2.1 benchmarks saved to {metrics_path}")
+    logger.info(f"Updated v2.2 metrics payload saved to {metrics_path}")
     logger.info(f"Pipeline finished in {time.time() - start_time:.1f}s.")
 
 

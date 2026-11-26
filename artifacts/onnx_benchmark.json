@@ -1,13 +1,13 @@
 {
   "n_iterations": 1000,
-  "mean_latency_ms": 0.0048,
+  "mean_latency_ms": 0.0047,
   "median_latency_ms": 0.0047,
-  "p95_latency_ms": 0.005,
-  "p99_latency_ms": 0.0052,
-  "throughput_samples_per_sec": 197253.2,
-  "peak_rss_mb": 265.45,
+  "p95_latency_ms": 0.0049,
+  "p99_latency_ms": 0.0055,
+  "throughput_samples_per_sec": 199280.9,
+  "peak_rss_mb": 263.64,
   "model_file_size_kb": 321.55,
-  "host_platform": "macOS-27.0.1-arm64-arm-64bit",
+  "host_platform": "macOS-27.2.1-arm64-arm-64bit",
   "host_processor": "arm",
   "max_absolute_numerical_deviation": 6.29e-06
 }

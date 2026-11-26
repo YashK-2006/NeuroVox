@@ -642,7 +642,7 @@ def build_presentation():
         "Second, instead of treating voice recordings as static independent snapshots, we engineer strictly causal temporal features—including rolling averages, "
         "baseline deviations, and online rate-of-change slopes—verified with automated no-future-leakage unit tests. "
         "Third, we introduce dual-perspective SHAP explainability, allowing clinicians to see whether a prediction was driven by pitch instability, glottal turbulence, or recent deterioration. "
-        "Fourth, following Barber et al. (2023), we implement Jackknife+ cross-conformal prediction to deliver guaranteed distribution-free uncertainty intervals with 98.5% empirical coverage. "
+        "Fourth, we evaluate subject-grouped four-fold CV+ intervals, a grouped cross-validation variant rather than classical Jackknife+. Observed mean coverage is 98.53%, with 39.99-point mean width; this is empirical cohort coverage, not a guarantee, and is clinically uninformative. "
         "Fifth, we incorporate pre-inference audio quality screening and evaluate microphone robustness. "
         "And finally, we target edge deployment by compiling models to ONNX for embedded execution on single-board computers like the Raspberry Pi."
     )

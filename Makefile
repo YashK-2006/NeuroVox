@@ -5,7 +5,7 @@ STREAMLIT := .venv/bin/streamlit
 PYTEST := .venv/bin/pytest
 export MPLBACKEND := Agg
 
-.PHONY: help setup fetch eda test train-progression train-screening robustness sensitivity benchmark-onnx explain evaluate run-log app docker-build docker-run all clean
+.PHONY: help setup fetch eda test train-progression train-screening train-real-visits robustness sensitivity benchmark-onnx benchmark-edge explain evaluate check-metrics run-log app docker-build docker-run all clean
 
 help:
 	@echo "NeuroVox v2.2 Command Reference:"
@@ -14,11 +14,14 @@ help:
 	@echo "  make test             - Run complete unit and integration test suite"
 	@echo "  make train-progression- Train Track A progression models & subgroup analysis"
 	@echo "  make train-screening  - Train Track B classifier, extended features & harmonisation"
+	@echo "  make train-real-visits- Recompute real-clinic-visit ablation and figure"
 	@echo "  make robustness       - Run microphone distortion benchmark and tests"
-	@echo "  make sensitivity      - Run Jackknife+ cross-conformal and horizon sensitivity"
+	@echo "  make sensitivity      - Run subject-grouped CV+ and horizon sensitivity"
 	@echo "  make benchmark-onnx   - Export ONNX tree model and benchmark latency/memory"
+	@echo "  make benchmark-edge   - Measure host ONNX/WAV latency and process RSS (not Pi)"
 	@echo "  make explain          - Compute SHAP and temporal biomarker attributions"
 	@echo "  make evaluate         - Verify and display consolidated metrics"
+	@echo "  make check-metrics    - Check README headline numbers against metrics.json"
 	@echo "  make run-log          - Display pipeline execution audit log"
 	@echo "  make app              - Launch local Streamlit clinical research application"
 	@echo "  make docker-build     - Build production multi-stage Docker container"
@@ -42,6 +45,9 @@ train-progression:
 train-screening:
 	$(PYTHON) scripts/train_screening.py
 
+train-real-visits:
+	$(PYTHON) scripts/real_visits_analysis.py
+
 robustness:
 	$(PYTEST) tests/test_robustness.py -v
 
@@ -51,11 +57,17 @@ sensitivity:
 benchmark-onnx:
 	$(PYTHON) scripts/benchmark_onnx.py
 
+benchmark-edge:
+	$(PYTHON) scripts/benchmark_edge.py
+
 explain:
 	NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(PYTHON) scripts/explain.py
 
 evaluate:
 	$(PYTHON) scripts/evaluate.py
+
+check-metrics:
+	$(PYTHON) scripts/check_metrics_docs.py
 
 run-log:
 	@cat artifacts/run_log.jsonl 2>/dev/null || echo "No run log found at artifacts/run_log.jsonl"
@@ -69,7 +81,7 @@ docker-build:
 docker-run:
 	docker run -p 8501:8501 --rm neurovox:v2.2
 
-all: fetch test train-progression train-screening sensitivity benchmark-onnx explain evaluate
+all: fetch test train-progression train-screening train-real-visits sensitivity benchmark-onnx benchmark-edge explain evaluate check-metrics
 	@echo "Full NeuroVox v2.2 pipeline successfully executed and validated end-to-end."
 
 clean:

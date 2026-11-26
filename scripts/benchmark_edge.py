@@ -94,49 +94,13 @@ def benchmark_full_pipeline(wav_path: Path, model, threshold: float, n_iteration
     }
 
 
-def measure_app_process_tree_peak_rss(timeout_seconds: float = 15.0) -> float:
-    """Launch Streamlit and sample aggregate RSS of its process tree."""
-    env = dict(__import__("os").environ)
-    env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
-    command = [
-        sys.executable, "-m", "streamlit", "run", str(PROJECT_ROOT / "app/streamlit_app.py"),
-        "--server.headless", "true", "--server.port", "18501",
-        "--browser.gatherUsageStats", "false",
-    ]
-    proc = subprocess.Popen(command, cwd=PROJECT_ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    max_total = 0
-    deadline = time.monotonic() + timeout_seconds
-    try:
-        while time.monotonic() < deadline and proc.poll() is None:
-            listing = subprocess.run(
-                ["ps", "-axo", "pid=,ppid=,rss="], capture_output=True, text=True, check=True,
-            )
-            parent_by_pid = {}
-            rss_by_pid = {}
-            for line in listing.stdout.splitlines():
-                fields = line.split()
-                if len(fields) == 3:
-                    pid, ppid, rss_kb = map(int, fields)
-                    parent_by_pid[pid] = ppid
-                    rss_by_pid[pid] = rss_kb
-            descendants = {proc.pid}
-            changed = True
-            while changed:
-                new = {pid for pid, ppid in parent_by_pid.items() if ppid in descendants}
-                changed = not new.issubset(descendants)
-                descendants.update(new)
-            max_total = max(max_total, sum(rss_by_pid.get(pid, 0) for pid in descendants))
-            time.sleep(0.05)
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
-    if max_total == 0:
-        raise RuntimeError("Could not sample Streamlit process RSS")
-    return round(max_total / 1024, 2)
+def measure_full_app_peak_rss() -> float:
+    """Execute the Streamlit UI in AppTest and measure its isolated process peak RSS."""
+    completed = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), "--app-rss-worker"],
+        cwd=PROJECT_ROOT, check=True, capture_output=True, text=True,
+    )
+    return float(json.loads(completed.stdout.strip().splitlines()[-1])["peak_rss_mb"])
 
 
 def model_rss_worker(onnx_path: Path, n_features: int):
@@ -149,9 +113,18 @@ def model_rss_worker(onnx_path: Path, n_features: int):
     print(json.dumps({"peak_rss_mb": peak_rss_mb()}))
 
 
+def app_rss_worker():
+    from streamlit.testing.v1 import AppTest
+    AppTest.from_file(str(PROJECT_ROOT / "app/streamlit_app.py")).run(timeout=30)
+    print(json.dumps({"peak_rss_mb": peak_rss_mb()}))
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--model-rss-worker":
         model_rss_worker(Path(sys.argv[2]), int(sys.argv[3]))
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "--app-rss-worker":
+        app_rss_worker()
         return
 
     artifacts = PROJECT_ROOT / "artifacts"
@@ -178,8 +151,8 @@ def main():
         "memory_profile": {
             "onnx_model_file_size_kb": round(onnx_path.stat().st_size / 1024, 2),
             "onnx_model_only_peak_rss_mb": measure_model_only_peak_rss(onnx_path, n_features),
-            "streamlit_app_process_tree_peak_rss_mb": measure_app_process_tree_peak_rss(),
-            "measurement_note": "Both RSS values are measured on the platform above; app RSS is the sampled aggregate for the Streamlit process tree.",
+            "streamlit_app_session_peak_rss_mb": measure_full_app_peak_rss(),
+            "measurement_note": "ONNX RSS is an isolated inference process. Streamlit RSS is measured in an isolated AppTest process that executes the UI and loads its models.",
         },
         "target_edge_platform": {
             "hardware": "Raspberry Pi 4 Model B (4GB) [PENDING HARDWARE]",

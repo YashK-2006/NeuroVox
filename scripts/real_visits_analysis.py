@@ -298,11 +298,12 @@ def main():
     metrics_payload["real_visits_ablation"] = {
         "finding": (
             "When evaluated strictly on real physical clinic visits (Months 0, 3, 6) rather than interpolated daily labels, "
-            "voice biomarkers still do not generalize across unseen subjects for motor UPDRS prediction (Voice-Only Pearson r=0.068, "
-            "Voice+Time Pearson r=0.070 on N=745 phonations; Pearson r=0.005 on N=126 visits). "
-            "Both Time-Only and Voice models yield MAEs between 7.55 and 8.62 points with near-zero cross-subject correlation. "
-            "This confirms that the apparent high correlation reported in historical telemonitoring studies was an artifact "
-            "of linear label interpolation and elapsed time, rather than acoustic sensitivity to daily motor severity."
+            f"all-phonation voice-only and voice-plus-time correlations are r={res_all['Voice_Only']['pearson_r']:.3f} "
+            f"and r={res_all['Voice_Plus_Time']['pearson_r']:.3f} (N=745); for one phonation per visit they are "
+            f"r={res_single['Voice_Only']['pearson_r']:.3f} and r={res_single['Voice_Plus_Time']['pearson_r']:.3f} (N=126). "
+            "The voice models show weak cross-subject association and do not meaningfully improve the time-only results "
+            "on these real-visit subsets. The interpolation analysis therefore does not provide evidence that voice "
+            "features estimate absolute motor severity across unseen subjects."
         ),
         "protocol_details": {
             "n_subjects": 42,

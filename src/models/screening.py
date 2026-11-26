@@ -308,8 +308,9 @@ def train_data_source_classifier(
             f"reduces source classification accuracy to {np.mean(harm_accs)*100:.1f}% (approaching 50.0% chance)."
         ),
         "interpretation": (
-            "Near-perfect source discrimination proves that voice perturbation metrics "
-            "are heavily influenced by recording equipment and ambient noise, creating "
-            "severe domain-shift risks when pooling disparate datasets."
+            "The source classifier performs above chance in this experiment. This shows "
+            "that the evaluated datasets are distinguishable from these features; it does "
+            "not isolate hardware as the cause or establish a causal effect of recording "
+            "equipment. Dataset, task, and population differences may also contribute."
         )
     }

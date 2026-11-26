@@ -15,8 +15,8 @@
 
 ### Dataset 1: UCI Telemonitoring (ID 189)
 * **Origin:** National Center for Voice and Speech (Denver, CO) in collaboration with Oxford University.
-* **Citation:** Tsanas, A., Little, M.A., McSharry, P.E., Ramig, L.O. (2010). *Accurate telemonitoring of Parkinson’s disease progression by non-invasive speech tests*. IEEE Trans. Biomed. Eng., 57(4):884–893.
-* **License:** Creative Commons Attribution 4.0 International (CC BY 4.0).
+* **Dataset record/citation:** [Tsanas & Little, Parkinsons Telemonitoring, UCI, DOI 10.24432/C5ZS3N](https://doi.org/10.24432/C5ZS3N). Scientific paper: Tsanas et al. (2010), *Accurate telemonitoring of Parkinson’s disease progression by non-invasive speech tests*, IEEE Trans. Biomed. Eng., 57(4):884–893.
+* **License:** Creative Commons Attribution 4.0 International (CC BY 4.0), per the [UCI dataset record](https://archive.ics.uci.edu/dataset/189/parkinsons).
 * **Format:** Tabular CSV, 5,875 records $\times$ 22 fields.
 * **Cohort Demographics:**
   - $N = 42$ individuals with early-stage idiopathic Parkinson's disease.
@@ -27,13 +27,18 @@
 
 ### Dataset 2: UCI Parkinsons (ID 174)
 * **Origin:** Department of Neurology, Defiance Regional Medical Center, Ohio.
-* **Citation:** Little, M.A., McSharry, P.E., Roberts, S.J., Costello, D.A.E., Moroz, I.M. (2007). *Exploiting Nonlinear Recurrence and Fractal Scaling Properties for Voice Disorder Detection in Parkinson's Disease*. BioMedical Eng. OnLine, 6:23.
-* **License:** Creative Commons Attribution 4.0 International (CC BY 4.0).
+* **Dataset record/citation:** [Little, Parkinsons, UCI, DOI 10.24432/C59C74](https://doi.org/10.24432/C59C74). Scientific paper: Little et al. (2007), *Exploiting Nonlinear Recurrence and Fractal Scaling Properties for Voice Disorder Detection in Parkinson's Disease*, BioMedical Eng. OnLine, 6:23.
+* **License:** Creative Commons Attribution 4.0 International (CC BY 4.0), per the [UCI dataset record](https://archive.ics.uci.edu/dataset/174/parkinsons).
 * **Format:** Tabular CSV, 195 records $\times$ 24 fields.
 * **Cohort Demographics:**
   - $N = 32$ unique parsed subjects (24 Parkinson's Disease, 8 Healthy Controls). Note: Although the abstract of Little et al. (2007) and the UCI catalog page cite "31 people, 23 with Parkinson's", the raw dataset file `parkinsons.data` contains 32 distinct subject ID tokens (`S01`–`S50`). This represents an off-by-one documentation typo in the original text; all 32 subjects are preserved and grouped cleanly.
   - 195 sustained `/a/` vowel recordings (approx. 6–7 phonations per subject).
 * **Measurements:** 22 vocal acoustic features including MDVP jitter, shimmer, pitch range, harmonicity, RPDE, DFA, and pitch period entropy (PPE).
+
+### Dataset 3: Voice Samples for Patients with Parkinson's Disease and Healthy Controls (Figshare)
+* **Dataset record/citation:** Prior, F., Virmani, T., Iyer, A., Larson-Prior, L., Kemp, A., Rahmatallah, Y., Pillai, L., & Glover, A. (2023). [Voice Samples for Patients with Parkinson's Disease and Healthy Controls](https://doi.org/10.6084/m9.figshare.23849127), Figshare.
+* **License:** Creative Commons Attribution 4.0 International (CC BY 4.0), per the [Figshare record](https://figshare.com/articles/dataset/Voice_Samples_for_Patients_with_Parkinson_s_Disease_and_Healthy_Controls/23849127).
+* **Format and use:** 81 WAV recordings of prolonged `/a/` phonation from participant phones; 40 PD and 41 healthy-control recordings. Included only in the cross-dataset transfer analysis.
 
 ---
 

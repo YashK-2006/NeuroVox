@@ -34,9 +34,9 @@
    - [6.12 Cross-Dataset Transfer & Quantile Harmonisation (UCI vs Figshare)](#612-cross-dataset-transfer--quantile-harmonisation-uci-vs-figshare)
    - [6.13 Subgroup Analysis: Sex & Age Stratification](#613-subgroup-analysis-sex--age-stratification)
    - [6.14 Longitudinal Surveillance: CUSUM Changepoints & Distribution Drift](#614-longitudinal-surveillance-cusum-changepoints--distribution-drift)
-   - [6.15 Jackknife+ Cross-Conformal vs. Split-Conformal Prediction Intervals](#615-jackknife-cross-conformal-vs-split-conformal-prediction-intervals)
+   - [6.15 Subject-Grouped CV+ vs. Split-Conformal Prediction Intervals](#615-subject-grouped-cv-vs-split-conformal-prediction-intervals)
    - [6.16 Multi-Horizon Prognostic Sensitivity Analysis ($H=7$ to $56$ days)](#616-multi-horizon-prognostic-sensitivity-analysis-h7-to-56-days)
-   - [6.17 Edge ONNX Runtime Benchmarking & Raspberry Pi Deployment](#617-edge-onnx-runtime-benchmarking--raspberry-pi-deployment)
+   - [6.17 Host Runtime Measurements & Hardware Handoff](#617-host-runtime-measurements--hardware-handoff)
    - [6.18 Production Engineering: Docker, GitHub Actions, and Audit Run Log](#618-production-engineering-docker-github-actions-and-audit-run-log)
 7. [Repository File Map & Key Artifacts](#7-repository-file-map--key-artifacts)
 8. [Troubleshooting & Frequently Asked Questions](#8-troubleshooting--frequently-asked-questions)
@@ -65,7 +65,7 @@ flowchart TD
     subgraph Track_B["Track B: Calibrated Screening Classifier (UCI 174, 32 Subjects)"]
         B1["Raw /a/ Vowel Audio (.wav)"] --> B2["Standardized Parselmouth Engine<br/>• 0.2s Trim at onset/offset<br/>• 70 dB SPL Normalization<br/>• 16 Acoustic Features"]
         B2 --> B3["Subject-Wise GroupKFold CV<br/>(SMOTE inside training folds)"]
-        B3 --> B4["Platt Probability Calibration<br/>(Optimal Decision Threshold = 0.64)"]
+        B3 --> B4["Platt Probability Calibration<br/>(Nested subject-wise threshold selection)"]
         B3 --> B5["Microphone Hardware Confounder Test"]
     end
 
@@ -233,7 +233,7 @@ In the Track A Nowcast benchmark, you will observe the following metrics:
 - **Persistence Baseline:** $\text{MAE} = 0.112 \pm 0.012$ points, $R^2 = 0.991$, Spearman $\rho = 0.994$.
 - **Linear Extrapolation:** $\text{MAE} = 0.732 \pm 0.168$ points, $R^2 = 0.963$, Spearman $\rho = 0.971$.
 - **LightGBM Regressor:** $\text{MAE} = 7.216 \pm 1.151$ points, $R^2 = -0.273$, Spearman $\rho = 0.152$.
-- **Linear Mixed Effects / Mean Baseline:** $\text{MAE} = 7.110 \pm 0.944$ points, $R^2 = -0.159$.
+- **Population Fixed-Effect Regression (unseen-subject LMM mode):** $\text{MAE} = 7.111 \pm 0.760$, $R^2 = -0.175$, Spearman $\rho = 0.165$. Its MAE is close to the training-mean baseline, but the metrics are not identical.
 
 #### How to Interpret This:
 1. **The Ground Truth Generation Mechanism:**  
@@ -408,8 +408,8 @@ To determine whether adding modern cepstral and spectral representations improve
 
 | Feature Representation | Feature Count | AUROC | PR-AUC | Balanced Accuracy | Sensitivity | Specificity | Brier Score |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Base MDVP Features** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
-| **Extended Cepstral + MFCCs** | 43 (16 MDVP + CPPS + 26 MFCCs) | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
+| **Base Praat/Parselmouth approximations of MDVP set** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
+| **Extended Cepstral + MFCCs** | 43 (16 approximations + CPPS + 26 MFCCs) | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
 | **Delta Improvement** | +27 Features | **+0.0160** | -0.0009 | **+1.72%** | **+1.36%** | **+2.08%** | **-0.0044** |
 
 *Takeaway:* Adding Cepstral Peak Prominence Smoothed (CPPS) and 13 MFCCs (+ deltas) provides a modest +0.016 AUROC and +1.72% balanced accuracy improvement, but does not overcome the fundamental between-subject baseline variability in cross-sectional screening.
@@ -445,7 +445,7 @@ To test external generalization across independent clinical recording environmen
 - **Data-Source Confounder Discrimination:**
   - An unharmonized random forest discriminates UCI booth audio from Figshare mobile audio with **94.47% accuracy**.
 - **Quantile Harmonisation Mitigates Confounding:**
-  - Applying non-linear quantile alignment to match feature percentiles drops source classification accuracy from **94.47% down to 61.08%** (approaching 50.0% random chance), demonstrating effective removal of recording hardware bias.
+  - Non-linear quantile harmonisation drops source classification accuracy from **94.47% to 61.08%**. This is above 50% chance and does not establish that hardware bias was removed.
 
 ---
 
@@ -479,16 +479,16 @@ In production telemonitoring, detecting true clinical deterioration while avoidi
 
 ---
 
-### 6.15 Jackknife+ Cross-Conformal vs. Split-Conformal Prediction Intervals
+### 6.15 Subject-Grouped CV+ vs. Split-Conformal Prediction Intervals
 
 To address fold-to-fold coverage instability on held-out subjects:
 
 | Conformal Architecture | Mean Empirical Coverage | Coverage SD Across Folds | Mean Interval Width | Minimum Fold Coverage |
 | :--- | :--- | :--- | :--- | :--- |
 | **v2.1 Split-Conformal** | 81.19% | ±20.30% | **31.00 pts** | 41.32% (Fold 5) |
-| **v2.2 Jackknife+ Cross-Conformal** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
+| **Subject-Grouped 4-Fold CV+** | **98.53%** | **±2.78%** | 39.99 pts | **92.96%** (Fold 1) |
 
-*Key Finding:* While split-conformal produced narrower intervals (31.00 pts), it suffered from fold vulnerability (dropping to 41.3% coverage on fold 5). The Jackknife+ cross-conformal predictor aggregates out-of-fold leave-subject-out residuals across the entire cohort, achieving **valid coverage across every single test fold ($\ge 92.96\%$)** with a stable mean coverage of **98.53%**.
+*Key Finding:* This is grouped 4-fold CV+, not classical leave-one-subject-out Jackknife+. Held-out subject groups do not overlap each fold model's training groups. The observed minimum fold coverage was **92.96%** and mean coverage **98.53%**; these are empirical cohort results, not a coverage guarantee. Mean width is 39.99 points on the 0–108 scale and is clinically uninformative.
 
 ---
 
@@ -509,16 +509,15 @@ Prognostic sensitivity was systematically evaluated over horizons $H \in [7, 14,
 
 ---
 
-### 6.17 Edge ONNX Runtime Benchmarking & Raspberry Pi Deployment
+### 6.17 Host Runtime Measurements & Hardware Handoff
 
-To enable low-cost telemonitoring in community health clinics:
-- The LightGBM progression ensemble was exported to ONNX (opset 15) using `onnxmltools`.
-- **Host Benchmark Results (`scripts/benchmark_onnx.py`):**
-  - **Single-Sample Inference Latency:** **0.0048 ms / sample** (4.8 microseconds).
-  - **Throughput:** **197,253 inferences / sec** on CPU.
-  - **Peak Memory Footprint (RSS):** **265.5 MB**.
-  - **Numerical Equivalence:** Maximum absolute deviation vs. native LightGBM = **$6.29 \times 10^{-6}$**.
-- **Raspberry Pi 4 / 5 Setup:** Complete instructions, ALSA audio calibration, and systemd service scripts are documented in [`docs/pi_deployment.md`](file:///Volumes/YK's%20Space/Major_Project/docs/pi_deployment.md).
+Measured on **macOS-27.2.1 arm64, Python 3.12.16; NOT on Raspberry Pi 4** (`artifacts/edge_benchmark.json`):
+- ONNX progression model, 10,000 single-sample calls after 100 warmups: p50 0.0048 ms, p95 0.0050 ms, p99 0.0055 ms.
+- WAV screening pipeline (FileSource → quality gate → 16-feature extraction → Track B classifier), 100 calls after 5 warmups: p50 104.92 ms, p95 117.99 ms, p99 182.15 ms.
+- Peak RSS: isolated ONNX Runtime/model process 138.16 MB; isolated Streamlit AppTest session 445.06 MB; legacy export/benchmark process 263.64 MB including its Python dependencies.
+- Raspberry Pi latency/RSS, USB microphone capture, ALSA and gain calibration, CUSUM calibration on real recordings, and touchscreen kiosk: **PENDING HARDWARE**.
+
+Use [`docs/hardware_handoff.md`](docs/hardware_handoff.md) for the checklist and commands. Workstation measurements do not predict Pi performance.
 
 ---
 
@@ -561,16 +560,15 @@ Major_Project/
 │   ├── run_eda.py                     # Exploratory data analysis & figure generator
 │   ├── train_progression.py           # Track A progression, subgroup analysis, and conformal intervals
 │   ├── train_screening.py             # Track B screening, extended features, and domain shift
-│   ├── sensitivity_analysis.py        # Jackknife+ cross-conformal and multi-horizon sensitivity
+│   ├── sensitivity_analysis.py        # Subject-grouped CV+ and multi-horizon sensitivity
 │   ├── benchmark_onnx.py              # ONNX tree model export, numerical validation & benchmark
 │   ├── explain.py                     # SHAP TreeExplainer & cross-fold rank stability
 │   └── evaluate.py                    # Formatted comprehensive evaluation summary reporter
 ├── src/
-│   ├── data/
-│   │   ├── dataset.py                 # Data ingestion, schema validation, and caching
-│   │   └── patient_store.py           # SQLite visit tracking & causal historical feature generator
+│   ├── audio_source.py                # File/browser sources; USB source PENDING HARDWARE
+│   ├── pipeline.py                    # AudioSource → quality → features → Track B model
 │   ├── features/
-│   │   ├── audio.py                   # Standardized Parselmouth engine (16 MDVP + 27 extended)
+│   │   ├── audio.py                   # 16 Praat/Parselmouth approximations of MDVP features plus extended set
 │   │   ├── progression.py             # Causal time-aware features (lags, rolls, slopes)
 │   │   ├── signal_view.py             # Glottal pulse detection & cycle-by-cycle wave analysis
 │   │   ├── quality.py                 # Pre-inference audio quality audit (SNR, clipping, duration)
@@ -579,7 +577,7 @@ Major_Project/
 │   │   └── drift.py                   # Reference distribution profiling, PSI & 2-sample KS drift
 │   ├── models/
 │   │   ├── baselines.py               # Mean, Persistence, Linear Trend, LMM, Ridge
-│   │   ├── progression.py             # Quantile LightGBM, Split-Conformal & Jackknife+ Cross-Conformal
+│   │   ├── progression.py             # Quantile LightGBM and subject-grouped conformal prediction
 │   │   └── screening.py               # Calibrated screening classifier & threshold tuner
 │   ├── explain/
 │   │   └── progression.py             # SHAP aggregations & rank correlation metrics
@@ -604,7 +602,8 @@ Major_Project/
 │   ├── model_card.md                  # Comprehensive model card (v2.2.0)
 │   ├── data_card.md                   # Comprehensive dataset card
 │   ├── data_notes.md                  # Trial design notes & subject count resolution
-│   ├── pi_deployment.md               # Step-by-step Raspberry Pi 4/5 edge deployment guide
+│   ├── pi_deployment.md               # Hardware status (physical deployment PENDING HARDWARE)
+│   ├── hardware_handoff.md            # Pi bring-up checklist and commands
 │   └── explainability.md              # Plain-language clinical explainability report
 ├── reports/figures/                   # Generated SHAP and trajectory artifacts
 │   ├── shap_summary_beeswarm.png      # Global SHAP beeswarm

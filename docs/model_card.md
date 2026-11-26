@@ -6,8 +6,9 @@
 * **Release Date:** 2026-11-13.
 * **Developers:** NeuroVox Research Team.
 * **Model Types:**
-  - **Track A (Progression):** Quantile LightGBM Ensemble with Subject-Grouped Split-Conformal & Jackknife+ Cross-Conformal Prediction Intervals, trained on strictly causal time-aware vocal features.
+  - **Track A (Progression):** Quantile LightGBM Ensemble with subject-grouped split-conformal and grouped 4-fold CV+ intervals, trained on causal time-aware features.
   - **Track B (Screening):** Calibrated Random Forest Classifier with in-fold SMOTE oversampling, extended cepstral feature representation (CPPS + 13 MFCCs + deltas), and quantile cross-source harmonisation.
+* **Acoustic feature note:** The 16 base features are Praat/Parselmouth approximations of the MDVP feature set, not measurements from the MDVP instrument.
 * **License:** MIT License.
 * **Academic Disclaimer:** Mandatory non-medical device academic research prototype.
 
@@ -41,9 +42,9 @@
 ## 4. Evaluation Strategy & Metrics
 * **Track A (Progression):**
   - **Validation Architecture:** 5-fold Subject-Wise GroupKFold (zero patient leakage), Temporal Forward-Chaining ($\le 90$d $\to > 90$d on held-out subjects), Multi-Horizon Prognostic Sensitivity ($H=7$ to $56$ days), and Subgroup Analysis (by sex and age band).
-  - **Metrics:** MAE, RMSE, $R^2$, Spearman $\rho$, Split-Conformal Coverage vs. Jackknife+ Cross-Conformal Coverage and Width.
+  - **Metrics:** MAE, RMSE, $R^2$, Spearman $\rho$, and empirical split-conformal vs. subject-grouped CV+ coverage and width.
 * **Track B (Screening):**
-  - **Validation Architecture:** 5-fold Subject-Wise GroupKFold on 32 parsed subjects, Extended Feature Ablation (16 MDVP vs 43 Extended), Microphone Distortion Simulations, and Cross-Dataset Quantile Harmonisation.
+  - **Validation Architecture:** 5-fold subject-wise GroupKFold on 32 parsed subjects, nested threshold selection, extended-feature ablation, microphone distortion simulations, and cross-dataset quantile harmonisation.
   - **Metrics:** AUROC, PR-AUC, Balanced Accuracy, Sensitivity, Specificity, Brier Score, and Domain Confounder Classification Accuracy.
 
 ---
@@ -56,7 +57,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Persistence Baseline** *(Ceiling)* | $0.112 \pm 0.012$ | $0.716 \pm 0.129$ | $0.991$ | $0.994$ |
 | **Linear Extrapolation** | $0.732 \pm 0.168$ | $1.444 \pm 0.320$ | $0.963$ | $0.971$ |
-| **Linear Mixed Effects (LMM)** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ |
+| **Population Fixed-Effect Regression (LMM unseen-subject mode)** | $7.111 \pm 0.760$ | $8.240 \pm 0.519$ | $-0.175$ | $0.165$ |
 | **Mean Baseline** | $7.110 \pm 0.944$ | $8.217 \pm 0.751$ | $-0.159$ | $0.000$ |
 | **LightGBM Regressor** | $7.216 \pm 1.151$ | $8.480 \pm 0.995$ | $-0.273$ | $0.152$ |
 | **Random Forest Regressor** | $7.268 \pm 1.242$ | $8.866 \pm 1.169$ | $-0.410$ | $0.197$ |
@@ -79,9 +80,9 @@
 | Calibration Architecture | Empirical Coverage (Mean ± SD) | Mean Interval Width | Fold Coverages Range |
 | :--- | :--- | :--- | :--- |
 | **v2.1 Split-Conformal** | $81.19\% \pm 20.3\%$ | $31.00$ pts | $[41.3\%, 96.1\%]$ |
-| **v2.2 Jackknife+ Cross-Conformal** | **$98.53\% \pm 2.78\%$** | $39.99$ pts | $[93.0\%, 100.0\%]$ |
+| **Subject-Grouped 4-Fold CV+** | **$98.53\% \pm 2.78\%$** | $39.99$ pts | $[92.96\%, 100.0\%]$ |
 
-*Empirical Finding & Clinical Caveat:* Jackknife+ cross-conformal prediction provides valid coverage across all held-out folds ($\ge 93\%$), eliminating the fold vulnerability of split-conformal. However, its mean interval width of **~40.0 UPDRS points** on a 0–108 scale is clinically uninformative for daily outpatient titration, reflecting severe inter-subject baseline severity differences rather than purely modeling uncertainty.
+*Empirical Finding & Clinical Caveat:* The implementation is subject-grouped 4-fold CV+, not classical leave-one-subject-out Jackknife+. It observed at least 92.96% coverage across held-out folds; this empirical result is not a finite-sample guarantee. Mean interval width is **39.99 UPDRS points** on a 0–108 scale, clinically uninformative for daily outpatient titration.
 
 ### Track A: Multi-Horizon Prognostic Sensitivity Analysis (Predicting $\Delta \text{motor\_UPDRS}$)
 
@@ -100,8 +101,8 @@
 
 | Feature Set | Features Extracted | AUROC | PR-AUC | Balanced Accuracy | Sensitivity | Specificity | Brier Score |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Base 16 MDVP** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
-| **Extended 43 Features** | 16 MDVP + CPPS + 26 MFCCs | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
+| **Base 16 MDVP approximations** | 16 | 0.5286 | 0.7685 | 59.61% | 77.55% | 41.67% | 0.2003 |
+| **Extended 43 Features** | 16 approximations + CPPS + 26 MFCCs | **0.5446** | 0.7676 | **61.33%** | **78.91%** | **43.75%** | **0.1959** |
 | **Delta Improvement** | +27 Features | **+0.0160** | -0.0009 | **+1.72%** | **+1.36%** | **+2.08%** | **-0.0044** |
 
 ### Track B: Microphone Robustness Simulation
@@ -123,17 +124,18 @@
 | :--- | :--- | :--- | :--- |
 | **Raw Unharmonized** | **94.47%** | 0.4878 [0.3598, 0.6095] | 0.4048 [0.3058, 0.5016] |
 | **Per-Source Z-Score** | 82.25% | 0.4753 | 0.5959 |
-| **Quantile Harmonisation** | **61.08%** *(Drops toward 50%)* | 0.4692 [0.3433, 0.5886] | 0.4440 [0.3551, 0.5332] |
+| **Quantile Harmonisation** | **61.08%** | 0.4692 [0.3433, 0.5886] | 0.4440 [0.3504, 0.5446] |
 
 ---
 
-## 6. Edge Runtime & Deployment (Raspberry Pi 4 / 5)
+## 6. Host Runtime Measurements & Hardware Status
 
-* **Hardware Integration Status:** **PENDING HARDWARE** (Software sockets fully functional; see `docs/hardware_handoff.md`).
-* **ONNX Model Export:** Exported to `artifacts/progression_model.onnx` via `onnxmltools` (opset 15, size: 321.55 KB).
-* **Workstation Measured Latency:** Single-sample inference latency is 0.0023 ms ($p50$), 0.0025 ms ($p95$). Full audio pipeline from WAV file is 54.92 ms ($p50$). *(Measured on macOS Apple Silicon, NOT on Raspberry Pi 4).*
-* **Memory Distinction:** Minimal ONNX engine requires < 45 MB RAM; monolithic Streamlit Python application consumes 141–265 MB peak RSS with dataframes loaded.
-* **Hardware Guidelines:** USB condenser microphone with 16-bit 44.1 kHz capture required; analog 3.5mm onboard jacks prohibited due to single-board switching noise. Refer to `docs/pi_deployment.md` and `docs/hardware_handoff.md`.
+All measurements below are on **macOS-27.2.1 arm64, Python 3.12.16; NOT on Raspberry Pi 4**. Source: `artifacts/edge_benchmark.json`.
+
+* **ONNX progression model:** 10,000 single-sample calls after 100 warmups; p50/p95/p99 = 0.0048/0.0050/0.0055 ms.
+* **WAV screening pipeline:** FileSource → quality gate → 16-feature extraction → Track B classifier; p50/p95/p99 = 104.92/117.99/182.15 ms over 100 calls after 5 warmups.
+* **Measured peak RSS:** isolated ONNX Runtime/model process 138.16 MB; isolated Streamlit AppTest session process 445.06 MB; legacy export/benchmark process 263.64 MB including its Python dependencies. The earlier `<45 MB` estimate was not measured and is withdrawn.
+* **PENDING HARDWARE:** Raspberry Pi latency and memory, USB microphone acquisition, ALSA configuration, gain calibration, quality-gate/CUSUM recalibration on real recordings, and touchscreen kiosk operation. See `docs/hardware_handoff.md`.
 
 ---
 
